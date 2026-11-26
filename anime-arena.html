@@ -61,6 +61,13 @@
   .acard .lbl{ padding:7px; background:rgba(0,0,0,.7); text-align:left; }
   .acard .lbl b{ font-size:13px; display:block; }
   .acard .lbl span{ font-size:10.5px; color:var(--dim); }
+  .lvgrid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; width:100%; max-width:980px; }
+  .lvcard{ background:var(--panel); border:2px solid var(--line); border-radius:12px; padding:16px 12px; color:var(--fg); font-weight:800; font-size:15px; text-align:center; transition:transform .12s, border-color .12s; }
+  .lvcard small{ display:block; color:var(--dim); font-weight:600; font-size:11px; margin-top:5px; line-height:1.6; }
+  .lvcard small .ok{ color:#3ee06e; font-weight:800; }
+  .lvcard small .lock{ color:#ff8a70; font-weight:800; }
+  .lvcard:hover:not(:disabled){ transform:translateY(-3px); border-color:#ffd23c; }
+  .lvcard:disabled{ opacity:.45; cursor:not-allowed; }
   #ovTitle h1{ font-size:clamp(30px,6vw,58px); text-align:center;
     background:linear-gradient(180deg,#ff8a5c,#ff5a3c 55%,#ffd23c); -webkit-background-clip:text; background-clip:text; color:transparent;
     filter:drop-shadow(0 4px 14px rgba(255,90,60,.35)); }
@@ -95,14 +102,22 @@
     <h1>ANIME ARENA</h1>
     <div class="sub">LEGENDS&nbsp;CLASH</div>
     <div class="row" style="margin-top:8px">
-      <button class="btn" id="btnCpu">1 PLAYER · VS CPU</button>
+      <button class="btn" id="btnBot">1 PLAYER · VS BOT</button>
       <button class="btn blue" id="btn2p">2 PLAYERS · VERSUS</button>
     </div>
     <div class="roster-note" style="margin-top:10px">
       12 fighters · Dragon Ball · Jujutsu Kaisen · Naruto · One Piece · One Punch Man · Demon Slayer<br>
-      6 arenas · signature specials &amp; domain ultimates · best of 3 rounds
+      6 arenas · signature specials &amp; domain ultimates · best of 3 rounds<br>
+      5 bot levels — beat a level to unlock the next one (progress saved in this browser)
     </div>
     <div class="roster-note" id="ctrlsMini">Keyboard only — full controls on the select screen.</div>
+  </div>
+
+  <div class="overlay hidden" id="ovBot">
+    <h2 style="font-size:24px">CHOOSE BOT LEVEL</h2>
+    <p class="roster-note">Beat a bot level to unlock the next one. Progress is saved in this browser.</p>
+    <div class="lvgrid" id="botGrid"></div>
+    <button class="btn ghost" id="btnBotBack">← Back</button>
   </div>
 
   <div class="overlay hidden" id="ovSelect">
@@ -439,7 +454,9 @@ const ARENAS=[
 ];
 
 /* ---------- game state ---------- */
-let phase='title', mode='cpu', picks=[null,null], picking=1, curArena=ARENAS[0];
+let phase='title', mode='bot', picks=[null,null], picking=1, curArena=ARENAS[0];
+let botLevel=1, maxUnlocked=1;
+try{ maxUnlocked=Math.min(5,Math.max(1,parseInt(localStorage.getItem('animeArenaBotLevel'))||1)); }catch(e){}
 let fighters=[], projs=[], beams=[], fxs=[], parts=[];
 let domain=null;
 let wins=[0,0], roundNum=1, roundPhase='intro1', introT=0, koT=0, matchWinner=-1;
@@ -449,13 +466,16 @@ let bannerTxt='', bannerSub='', bannerT=0, bannerDur=0;
 function banner(txt,dur,sub){ bannerTxt=txt; bannerT=dur; bannerDur=dur; bannerSub=sub||''; }
 
 /* ---------- DOM flow ---------- */
-function show(id){ ['ovTitle','ovSelect','ovArena','ovEnd'].forEach(o=>$(o).classList.add('hidden')); if(id)$(id).classList.remove('hidden'); }
-$('btnCpu').onclick=()=>{ mode='cpu'; openSelect(); };
+function show(id){ ['ovTitle','ovBot','ovSelect','ovArena','ovEnd'].forEach(o=>$(o).classList.add('hidden')); if(id)$(id).classList.remove('hidden'); }
+$('btnBot').onclick=()=>{ mode='bot'; openBot(); };
 $('btn2p').onclick=()=>{ mode='2p'; openSelect(); };
-$('btnSelBack').onclick=()=>{ phase='title'; show('ovTitle'); picks=[null,null]; resetBadges(); };
+$('btnBotBack').onclick=()=>{ phase='title'; show('ovTitle'); };
+$('btnSelBack').onclick=()=>{ picks=[null,null]; resetBadges();
+  if(mode==='bot'){ phase='bot'; showBot(); } else { phase='title'; show('ovTitle'); } };
 $('btnArenaBack').onclick=()=>{ phase='select'; show('ovSelect'); setSelPrompt(); };
 $('btnRematch').onclick=()=>{ show(null); startMatch(); };
-$('btnReSelect').onclick=()=>{ openSelect(); };
+$('btnReSelect').onclick=()=>{ picks=[null,null];
+  if(mode==='bot'){ openBot(); } else { openSelect(); } };
 $('btnMenu').onclick=()=>{ phase='title'; $('hud').classList.add('hidden'); show('ovTitle'); picks=[null,null]; resetBadges(); };
 
 function resetBadges(){ document.querySelectorAll('.badge').forEach(b=>b.remove());
@@ -465,7 +485,7 @@ function openSelect(){ phase='select'; picking=1; picks=[null,null]; resetBadges
 
 function setSelPrompt(){ $('selPrompt').textContent =
   picking===1 ? 'PLAYER 1 — CHOOSE YOUR FIGHTER'
-  : (mode==='cpu' ? 'CPU IS CHOOSING…' : 'PLAYER 2 — CHOOSE YOUR FIGHTER');
+  : (mode==='bot' ? 'BOT Lv.'+botLevel+' IS CHOOSING…' : 'PLAYER 2 — CHOOSE YOUR FIGHTER');
   $('selPrompt').style.color = picking===1 ? 'var(--p1)' : (mode==='2p'?'var(--p2)':'#fff'); }
 
 function buildSelect(){
@@ -489,10 +509,10 @@ function buildSelect(){
 }
 function pick(ch,card){
   if(picking===1){ picks[0]=ch; card.classList.add('p1'); addBadge(card,'P1','p1');
-    if(mode==='cpu'){ picking=2; setSelPrompt();
+    if(mode==='bot'){ picking=2; setSelPrompt();
       setTimeout(()=>{ const c2=ROSTER[(Math.random()*ROSTER.length)|0];
         picks[1]=c2; const el=document.querySelector(`[data-id="${c2.id}"]`);
-        el.classList.add('p2'); addBadge(el,'CPU','cpu');
+        el.classList.add('p2'); addBadge(el,'BOT','cpu');
         setTimeout(()=>{ openArena(); },500);
       },650);
     } else { picking=2; setSelPrompt(); }
@@ -511,20 +531,53 @@ function buildArena(){
 }
 function openArena(){ phase='arena'; show('ovArena'); }
 
+const BOT_LEVELS=[
+  {name:'LEVEL 1 · NOVICE', desc:'slow reactions, rarely blocks'},
+  {name:'LEVEL 2 · FIGHTER', desc:'attacks more often'},
+  {name:'LEVEL 3 · ELITE', desc:'uses specials, blocks well'},
+  {name:'LEVEL 4 · MASTER', desc:'dodges and punishes'},
+  {name:'LEVEL 5 · LEGEND', desc:'near-instant reactions, hits harder'}];
+const AI_LEVELS={
+  1:{react:.55,atk:.32,block:.08,sp:.25,ult:.20,dodge:.05,m:1.00},
+  2:{react:.42,atk:.42,block:.16,sp:.35,ult:.32,dodge:.10,m:1.03},
+  3:{react:.30,atk:.50,block:.26,sp:.50,ult:.45,dodge:.16,m:1.06},
+  4:{react:.20,atk:.58,block:.36,sp:.62,ult:.60,dodge:.22,m:1.10},
+  5:{react:.13,atk:.66,block:.46,sp:.72,ult:.78,dodge:.30,m:1.15}};
+function buildBot(){ const g=$('botGrid'); g.innerHTML='';
+  BOT_LEVELS.forEach((L,i)=>{ const n=i+1, b=document.createElement('button'); b.className='lvcard';
+    const cleared=n<maxUnlocked;
+    b.innerHTML=L.name+'<small>'+(cleared?'<span class="ok">CLEARED</span> · ':'')+L.desc+'</small>';
+    if(n>maxUnlocked){ b.disabled=true;
+      b.innerHTML+='<small><span class="lock">LOCKED</span> — beat Level '+(n-1)+' to unlock</small>'; }
+    b.onclick=()=>{ botLevel=n; openSelect(); };
+    g.appendChild(b); });
+}
+function openBot(){ phase='bot'; buildBot(); show('ovBot'); }
+function showBot(){ buildBot(); show('ovBot'); }
+function scaledCh(ch,m){
+  const c=Object.assign({},ch,{hp:Math.round(ch.hp*m)});
+  c.light=Object.assign({},ch.light,{dmg:Math.round(ch.light.dmg*m)});
+  if(ch.sp&&ch.sp.dmg!=null)c.sp=Object.assign({},ch.sp,{dmg:Math.round(ch.sp.dmg*m)});
+  if(ch.ult&&ch.ult.dmg!=null)c.ult=Object.assign({},ch.ult,{dmg:Math.round(ch.ult.dmg*m)});
+  return c;
+}
+
 /* ---------- match / rounds ---------- */
-function makeFighter(ch,i){ return { ch, i, x:i?700:260, y:GY, vx:0, vy:0, facing:i?-1:1, onGround:true,
-  hp:ch.hp, energy:0, state:'idle', stun:0, buff:0, action:null,
-  cd:{l:0,s:0,u:0}, sc:1.5, cpu:mode==='cpu'&&i===1,
+function makeFighter(ch,i){ const isBot=mode==='bot'&&i===1;
+  const fch=isBot?scaledCh(ch,(AI_LEVELS[botLevel]||AI_LEVELS[3]).m):ch;
+  return { ch:fch, i, x:i?700:260, y:GY, vx:0, vy:0, facing:i?-1:1, onGround:true,
+  hp:fch.hp, energy:0, state:'idle', stun:0, buff:0, action:null,
+  cd:{l:0,s:0,u:0}, sc:1.5, cpu:isBot, botLevel:isBot?botLevel:0,
   ai:{t:0, ctl:{dir:0,block:false,jump:false,tapLight:false,tapSp:false,tapUlt:false}} }; }
 
 function startMatch(){ wins=[0,0]; roundNum=1; matchWinner=-1;
   show(null); $('hud').classList.remove('hidden'); phase='fight'; startRound();
   $('n1').textContent=picks[0].name; $('n1').style.color=picks[0].fx;
   $('s1').textContent=picks[0].series;
-  $('n2').textContent=picks[1].name+(mode==='cpu'?' · CPU':''); $('n2').style.color=picks[1].fx;
+  $('n2').textContent=picks[1].name+(mode==='bot'?' · BOT Lv.'+botLevel:''); $('n2').style.color=picks[1].fx;
   $('s2').textContent=picks[1].series;
   $('mv1').textContent='K: '+picks[0].sp.name+' · L: '+picks[0].ult.name;
-  $('mv2').textContent=(mode==='cpu'?'CPU: ':'. special · / ult — ')+picks[1].sp.name;
+  $('mv2').textContent=(mode==='bot'?'BOT special: ':'. special · / ult — ')+picks[1].sp.name;
 }
 function startRound(){ fighters=picks.map((ch,i)=>makeFighter(ch,i));
   projs=[]; beams=[]; fxs=[]; parts=[]; domain=null; timescale=1; paused=false;
@@ -535,7 +588,15 @@ function endRound(){ timescale=1;
   if(wins[0]>=2||wins[1]>=2){ matchWinner=wins[0]>=2?0:1; phase='end';
     $('endTitle').textContent=picks[matchWinner].name.toUpperCase()+' WINS!';
     $('endTitle').style.color=picks[matchWinner].fx;
-    $('endSub').textContent=(matchWinner===0?'Player 1':(mode==='cpu'?'CPU':'Player 2'))+' takes the match '+wins[matchWinner]+'–'+wins[1-matchWinner]+'.';
+    let sub=(matchWinner===0?'Player 1':(mode==='bot'?'BOT Lv.'+botLevel:'Player 2'))
+      +' takes the match '+wins[matchWinner]+'–'+wins[1-matchWinner]+'.';
+    if(mode==='bot'&&matchWinner===0){
+      if(botLevel===maxUnlocked&&maxUnlocked<5){ maxUnlocked++;
+        try{ localStorage.setItem('animeArenaBotLevel',String(maxUnlocked)); }catch(e){}
+        sub+=' BOT LEVEL '+maxUnlocked+' UNLOCKED!';
+      } else if(botLevel===5){ sub+=' ALL BOT LEVELS CLEARED!'; }
+    }
+    $('endSub').textContent=sub;
     show('ovEnd');
   } else { roundNum++; startRound(); }
 }
@@ -688,7 +749,7 @@ function getControls(p,o,dt){
 }
 function aiControl(p,o,dt){
   const a=p.ai; a.t-=dt;
-  if(a.t<=0){ a.t=.22+Math.random()*.2; decide(p,o); }
+  if(a.t<=0){ a.t=(AI_LEVELS[p.botLevel]||AI_LEVELS[3]).react*(0.75+Math.random()*.5); decide(p,o); }
   const c=a.ctl;
   const out={left:!!(c.dir<0&&!c.block),right:!!(c.dir>0&&!c.block),up:!!c.jump,down:!!c.block,
     tapLight:c.tapLight,tapSp:c.tapSp,tapUlt:c.tapUlt};
@@ -698,16 +759,17 @@ function aiControl(p,o,dt){
 function decide(p,o){
   const c=p.ai.ctl;
   if(p.stun>0||p.state==='ko'||roundPhase!=='active')return;
+  const S=AI_LEVELS[p.botLevel||3]||AI_LEVELS[3];
   const d=o.x-p.x, ad=Math.abs(d);
   c.block=false;
-  if(o.action&&ad<150&&Math.random()<.3)c.block=true;
-  else if(projs.some(pr=>pr.owner===o&&Math.sign(pr.vx)===-Math.sign(d)&&Math.abs(pr.x-p.x)<220)&&Math.random()<.35){
+  if(o.action&&ad<150&&Math.random()<S.block)c.block=true;
+  else if(projs.some(pr=>pr.owner===o&&Math.sign(pr.vx)===-Math.sign(d)&&Math.abs(pr.x-p.x)<220)&&Math.random()<S.dodge+.25){
     if(Math.random()<.5)c.jump=true; else c.block=true; }
-  if(p.energy>=100&&Math.random()<.5)c.tapUlt=true;
-  else if(p.energy>=30&&p.cd.s<=0&&ad>200&&Math.random()<.6)c.tapSp=true;
-  else if(ad<95&&Math.random()<.55)c.tapLight=true;
+  if(p.energy>=100&&Math.random()<S.ult)c.tapUlt=true;
+  else if(p.energy>=30&&p.cd.s<=0&&ad>200&&Math.random()<S.sp)c.tapSp=true;
+  else if(ad<95&&Math.random()<S.atk)c.tapLight=true;
   c.dir = ad>85 ? Math.sign(d) : (Math.random()<.15?-Math.sign(d):0);
-  if(Math.random()<.09)c.jump=true;
+  if(Math.random()<S.dodge)c.jump=true;
 }
 
 /* ---------- world update ---------- */
