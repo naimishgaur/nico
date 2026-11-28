@@ -202,47 +202,85 @@ const ROSTER=[
   ult:{name:'SUPER SAIYAN',type:'buff',dur:6.5},
   extra(c,p){ const hc=p.buff>0?'#ffe14d':'#17171c';
     c.fillStyle=hc; c.beginPath();
-    c.moveTo(-9,-58); c.lineTo(-8.5,-66); c.lineTo(-5.5,-63.5); c.lineTo(-4,-73); c.lineTo(-1,-66);
-    c.lineTo(1,-78.5); c.lineTo(3,-67); c.lineTo(5,-74.5); c.lineTo(6,-63); c.lineTo(8.5,-69); c.lineTo(9,-58);
-    c.arc(0,-58,9,0,Math.PI,true); c.closePath(); c.fill();
-    eyeDots(c);
+    c.moveTo(9,-59);
+    c.quadraticCurveTo(8,-67,4.5,-72.5);
+    c.quadraticCurveTo(2,-68.5,0,-66.5);
+    c.quadraticCurveTo(-1,-75,-2.5,-80);
+    c.quadraticCurveTo(-4.5,-73.5,-6.5,-68);
+    c.quadraticCurveTo(-9,-72.5,-11.5,-74.5);
+    c.quadraticCurveTo(-12,-69,-13,-65.5);
+    c.quadraticCurveTo(-16.5,-65,-19.5,-61.5);
+    c.quadraticCurveTo(-15.5,-58.5,-9,-58);
+    c.arc(0,-58,9,Math.PI,2*Math.PI,false);
+    c.closePath(); c.fill();
     c.fillStyle='#2b5fbf'; c.fillRect(-9,-53,18,4.5); c.fillRect(-9,-31,18,4);
+    eyeDots(c);
   } },
 { id:'vegeta', name:'Vegeta', series:'Dragon Ball', hp:105, speed:3.3, pow:4, sword:false, fx:'#b06bff',
   colors:{gi:'#2b4bbf',skin:'#f2c39a',pants:'#2b4bbf',hand:'#e9eaf2',shoe:'#e9eaf2'},
   light:{name:'Royal Elbow',dmg:9,range:54},
   sp:{name:'Galick Gun',type:'beam',dmg:16,color:'#b06bff',charge:.5,cd:1.7},
   ult:{name:'FINAL FLASH',type:'superbeam',dmg:28,color:'#ffe066',charge:.8,w:52},
-  extra(c){ c.fillStyle='#1b1b22'; c.beginPath();
-    c.moveTo(-9,-58); c.lineTo(-7,-73); c.lineTo(-4.5,-67); c.lineTo(-2.5,-80); c.lineTo(0,-71);
-    c.lineTo(2,-76); c.lineTo(4,-65); c.lineTo(6.5,-69); c.lineTo(9,-58);
-    c.arc(0,-58,9,0,Math.PI,true); c.closePath(); c.fill();
-    tri(c,[-.5,-52.5, 2.5,-52.5, 1,-57.5],'#1b1b22');
+  extra(c,p,t){
+    c.fillStyle='#1b1b22'; c.beginPath();
+    c.moveTo(-8.5,-57);
+    c.quadraticCurveTo(-8,-70,-1.5,-78.5);
+    c.quadraticCurveTo(0,-80,1.5,-78.5);
+    c.quadraticCurveTo(8,-70,8.5,-57);
+    c.quadraticCurveTo(0,-63.5,-8.5,-57);
+    c.closePath(); c.fill();
+    if(p&&p.buff>0){ c.strokeStyle='#e8c44d'; c.lineWidth=1.5; c.beginPath();
+      c.moveTo(-8.5,-57);
+      c.quadraticCurveTo(-8,-70,-1.5,-78.5);
+      c.quadraticCurveTo(0,-80,1.5,-78.5);
+      c.quadraticCurveTo(8,-70,8.5,-57);
+      c.stroke(); }
+    c.fillStyle='#e9eaf2'; rr(c,-8,-52,16,12,3); c.fill();
+    c.beginPath(); c.arc(-9,-50,4,0,7); c.arc(9,-50,4,0,7); c.fill();
+    c.fillStyle='#e8c44d';
+    c.fillRect(-8,-51,2,10);
+    c.fillRect(6,-51,2,10);
+    c.fillRect(-8,-42,16,2);
+    tri(c,[0.5,-65.5,6.5,-65.5,3.5,-60],'#1b1b22');
     eyeDots(c);
-    c.fillStyle='#e9eaf2'; rr(c,-9,-53,18,13,3); c.fill();
-    c.beginPath(); c.arc(-8,-51,4,0,7); c.arc(8,-51,4,0,7); c.fill();
   } },
 { id:'gojo', name:'Gojo Satoru', series:'Jujutsu Kaisen', hp:100, speed:3.8, pow:5, sword:false, fx:'#a45cff',
   colors:{gi:'#1c1f2a',skin:'#f4dcc4',pants:'#1c1f2a',hand:'#f4dcc4',shoe:'#14161f'},
   light:{name:'Cursed Strike',dmg:8,range:56},
   sp:{name:'Hollow Purple',type:'proj',kind:'orb',dmg:20,speed:480,size:22,color:'#a45cff',cd:2.0},
   ult:{name:'INFINITE VOID',type:'domain',dmg:30,color:'#7f5cff'},
-  extra(c){ c.fillStyle='#efeff4'; c.beginPath();
-    c.moveTo(-9,-58); c.lineTo(-8,-70); c.lineTo(-5,-66); c.lineTo(-3.5,-73.5); c.lineTo(-1,-68);
-    c.lineTo(.5,-76); c.lineTo(2.5,-69); c.lineTo(4.5,-74.5); c.lineTo(6,-64); c.lineTo(8.5,-70); c.lineTo(9,-58);
+  extra(c){
+    c.fillStyle='#efeff4'; c.beginPath();
+    c.moveTo(-9,-58);
+    c.lineTo(-10.5,-66);
+    c.quadraticCurveTo(-11,-74,-6.5,-75.5);
+    c.quadraticCurveTo(-3,-76.5,-2.5,-68);
+    c.quadraticCurveTo(-2,-77.5,2.5,-77);
+    c.quadraticCurveTo(6,-76.5,5,-67.5);
+    c.quadraticCurveTo(7.5,-73.5,10,-65.5);
+    c.lineTo(9,-58);
     c.arc(0,-58,9,0,Math.PI,true); c.closePath(); c.fill();
+    c.beginPath(); c.arc(0,-58,9,Math.PI,2*Math.PI,false); c.closePath();
+    c.fillStyle='#efeff4'; c.fill();
+    c.fillStyle='#14161f'; rr(c,-9,-53,18,5,1.5); c.fill();
     c.fillStyle='#101018'; rr(c,-9.5,-62.5,19,6,2.5); c.fill();
-    c.fillStyle='#14161f'; c.fillRect(-9,-53,18,5);
+    c.fillStyle='#3a3d48'; c.fillRect(-9,-62.5,18,1.3);
   } },
 { id:'sukuna', name:'Ryomen Sukuna', series:'Jujutsu Kaisen', hp:115, speed:3.4, pow:5, sword:false, fx:'#ff3860',
   colors:{gi:'#402038',skin:'#e8c8ac',pants:'#2c1425',hand:'#e8c8ac',shoe:'#1a0e18'},
   light:{name:'Cleave',dmg:10,range:58},
   sp:{name:'Dismantle',type:'volley',kind:'crescent',n:2,interval:.14,dmg:8,speed:820,color:'#ff3860',cd:1.5},
   ult:{name:'MALEVOLENT SHRINE',type:'domain',dmg:35,color:'#ff2444'},
-  extra(c){ hairCap(c,'#dd8296');
-    tri(c,[-6,-65,-5,-71,-3.5,-65.5],'#dd8296'); tri(c,[-1,-66,.5,-73,2,-66],'#dd8296'); tri(c,[4,-65,5.5,-71,6.5,-64],'#dd8296');
+  extra(c){ c.fillStyle='#dd8296'; c.beginPath();
+    c.moveTo(-8.5,-59.5); c.lineTo(-11.5,-61.5); c.lineTo(-8.2,-62); c.lineTo(-11,-65.5);
+    c.lineTo(-7,-64); c.lineTo(-8.5,-69.5); c.lineTo(-4.6,-65.2); c.lineTo(-3,-72.5);
+    c.lineTo(-0.8,-65.5); c.lineTo(2,-72.8); c.lineTo(3.6,-65.3); c.lineTo(7.2,-70.8);
+    c.lineTo(6.2,-64.2); c.lineTo(11,-66); c.lineTo(7.6,-61.8); c.lineTo(10.8,-59.5);
+    c.lineTo(7.8,-59.8); c.lineTo(8.5,-60.5);
+    c.quadraticCurveTo(4,-63.8,-1,-63); c.quadraticCurveTo(-6,-62.4,-8.5,-59.5);
+    c.closePath(); c.fill();
     c.fillStyle='#20131a';
-    c.fillRect(1.5,-55.5,4,1.1); c.fillRect(-6,-55.5,3.2,1.1); c.fillRect(-2.5,-64.5,5,1.3);
+    c.fillRect(-2.5,-62.2,5,1.1); c.fillRect(2.4,-56.2,1.6,1); c.fillRect(5.6,-56.2,1.6,1);
     eyeDots(c,'#d0243c');
     c.fillStyle='#c9a24a'; c.fillRect(-9,-31,18,4);
   } },
@@ -251,41 +289,68 @@ const ROSTER=[
   light:{name:'Shadow Clone Combo',dmg:8,range:56},
   sp:{name:'Rasengan',type:'proj',kind:'rasengan',dmg:14,speed:560,size:15,color:'#6fd3ff',cd:1.5},
   ult:{name:'SHADOW CLONE BARRAGE',type:'barrage',kind:'orb',n:8,interval:.16,dmg:4.5,speed:640,color:'#6fd3ff'},
-  extra(c){ c.fillStyle='#f4d442'; c.beginPath();
-    c.moveTo(-9,-58); c.lineTo(-8,-67); c.lineTo(-5,-63); c.lineTo(-3,-70); c.lineTo(-.5,-64);
-    c.lineTo(1.5,-71); c.lineTo(4,-64.5); c.lineTo(6,-69.5); c.lineTo(9,-58);
-    c.arc(0,-58,9,0,Math.PI,true); c.closePath(); c.fill();
-    c.fillStyle='#274a9e'; c.fillRect(-9.5,-65,19,4.5);
-    c.fillStyle='#c9ccd4'; c.fillRect(-3,-65,7,4.5);
-    c.strokeStyle='#a56a3a'; c.lineWidth=1;
-    c.beginPath(); c.moveTo(2,-54.8); c.lineTo(6.4,-55.2); c.moveTo(2,-56.8); c.lineTo(6.4,-57.2); c.stroke();
-    eyeDots(c);
+  extra(c){
+    c.lineJoin='round';
+    c.fillStyle='#f6d43e'; c.strokeStyle='#f6d43e'; c.lineWidth=2;
+    c.beginPath();
+    c.moveTo(-8.5,-63);
+    c.lineTo(-9.5,-67.5); c.lineTo(-6.5,-66.2); c.lineTo(-6,-70.8); c.lineTo(-3.5,-66.5); c.lineTo(-1.5,-71.2); c.lineTo(0.5,-66.5); c.lineTo(2.8,-70.8); c.lineTo(4.5,-66.2); c.lineTo(7,-70); c.lineTo(7.5,-65.8); c.lineTo(9.5,-67); c.lineTo(9,-63);
+    c.arc(0,-58,9,0,Math.PI,true); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle='#274a9e'; c.fillRect(-9.5,-67.9,19,4.8);
+    c.fillStyle='#c9ccd4'; c.fillRect(-3.5,-67.9,7,4.8);
+    c.strokeStyle='#5a6068'; c.lineWidth=1; c.strokeRect(-3.5,-67.9,7,4.8);
     c.fillStyle='#2f4fae'; c.fillRect(-9,-53,18,4);
+    c.strokeStyle='#8a5a30'; c.lineWidth=1;
+    c.beginPath();
+    c.moveTo(2.2,-55.2); c.lineTo(6.4,-55.6);
+    c.moveTo(2.2,-56.6); c.lineTo(6.4,-56.6);
+    c.moveTo(2.2,-58); c.lineTo(6.4,-57.8);
+    c.stroke();
+    eyeDots(c);
   } },
 { id:'sasuke', name:'Sasuke Uchiha', series:'Naruto', hp:100, speed:3.7, pow:4, sword:true, fx:'#8fe8ff',
   colors:{gi:'#28304e',skin:'#f0cbaa',pants:'#28304e',hand:'#f0cbaa',shoe:'#1a1e30'},
   light:{name:'Kenjutsu Slash',dmg:8,range:62},
   sp:{name:'Chidori',type:'dash',dmg:15,color:'#8fe8ff',cd:1.8},
   ult:{name:'SUSANOO GREAT SLASH',type:'giantslash',dmg:26,color:'#a45cff'},
-  extra(c){ c.fillStyle='#14161c'; c.beginPath();
-    c.arc(0,-58,9,Math.PI,2*Math.PI); c.closePath(); c.fill();
-    tri(c,[-6,-60,-13,-57,-6,-53],'#14161c'); tri(c,[-5,-63,-11.5,-60.5,-5,-59],'#14161c');
-    tri(c,[4,-64,2.5,-56.5,5,-58,6.5,-64],'#14161c');
+  extra(c){
+    hairCap(c,'#14161c');
+    c.fillStyle='#14161c'; c.beginPath();
+    c.moveTo(-7,-64);
+    c.quadraticCurveTo(-10.5,-62.5,-12.5,-60.5);
+    c.quadraticCurveTo(-9.5,-60,-7.5,-58.5);
+    c.closePath(); c.fill();
+    c.beginPath();
+    c.moveTo(-8,-59.5);
+    c.quadraticCurveTo(-11,-58.5,-12,-55.5);
+    c.quadraticCurveTo(-9,-56,-7,-54.5);
+    c.closePath(); c.fill();
+    c.fillStyle='#5b3f8a'; c.fillRect(-9,-31,18,4);
+    c.fillStyle='#46306e'; c.fillRect(-9,-29.5,18,1);
     eyeDots(c,'#c02020');
-    c.fillStyle='#c9a24a'; c.fillRect(-9,-31,18,4);
+    c.fillStyle='#14161c'; c.beginPath();
+    c.moveTo(5.2,-64.5);
+    c.quadraticCurveTo(6.2,-59,6.8,-54);
+    c.quadraticCurveTo(7.5,-59,8.3,-64);
+    c.closePath(); c.fill();
   } },
 { id:'luffy', name:'Monkey D. Luffy', series:'One Piece', hp:115, speed:3.3, pow:4, sword:false, fx:'#e0703c',
-  colors:{gi:'#c53a30',skin:'#f2c39a',pants:'#3a63b8',hand:'#f2c39a',shoe:'#3a2a1c'},
+  colors:{gi:'#c53a30',skin:'#f2c39a',sleeve:'#f2c39a',pants:'#3a63b8',hand:'#f2c39a',shoe:'#3a2a1c'},
   light:{name:'Gomu Punch',dmg:9,range:58},
   sp:{name:'Gomu Gomu no Pistol',type:'proj',kind:'fist',dmg:12,speed:700,size:13,color:'#e0703c',cd:1.4},
   ult:{name:'BAJRANG GUN',type:'giant',dmg:28,speed:330,color:'#e0703c'},
-  extra(c){ c.fillStyle='#1c1c22';
-    c.fillRect(-9.5,-62,4,9); c.fillRect(6,-62,4,9);
-    c.beginPath(); c.arc(0,-59,8.5,Math.PI,2*Math.PI); c.closePath(); c.fill();
-    c.fillStyle='#e6c35c'; c.beginPath(); c.ellipse(0,-65,14,3.6,0,0,7); c.fill();
-    c.beginPath(); c.arc(0,-65,8.5,Math.PI,2*Math.PI); c.closePath(); c.fill();
-    c.fillStyle='#b0392f'; c.fillRect(-8.2,-68.5,16.4,4);
-    c.strokeStyle='#8a4a3a'; c.lineWidth=1; c.beginPath(); c.moveTo(5.5,-54); c.lineTo(7,-55.5); c.stroke();
+  extra(c){
+    hairCap(c,'#1c1c22');
+    tri(c,[-8.5,-61,-4.5,-59.5,-8,-54.5],'#1c1c22');
+    tri(c,[7.5,-61,10.5,-59,7.5,-55.5],'#1c1c22');
+    c.fillStyle='#e6c35c';
+    c.beginPath(); c.ellipse(0,-64,15.5,3.6,0,0,7); c.fill();
+    c.beginPath(); c.arc(0,-64,8.5,Math.PI,2*Math.PI); c.closePath(); c.fill();
+    c.fillStyle='#b0392f'; c.fillRect(-8.2,-67.6,16.4,3.4);
+    c.strokeStyle='#caa437'; c.lineWidth=1;
+    c.beginPath(); c.arc(0,-64,5,Math.PI*1.15,Math.PI*1.85); c.stroke();
+    c.strokeStyle='#8a4a3a'; c.lineWidth=1;
+    c.beginPath(); c.moveTo(5.5,-54); c.lineTo(7,-55.5); c.stroke();
     eyeDots(c);
     c.fillStyle='#f2c39a'; c.fillRect(0,-51,5,10);
   } },
@@ -294,15 +359,28 @@ const ROSTER=[
   light:{name:'Katana Slash',dmg:10,range:64},
   sp:{name:'Oni Giri',type:'dash',dmg:13,color:'#dfefff',cd:1.6},
   ult:{name:'THREE THOUSAND WORLDS',type:'volley',kind:'crescent',n:3,interval:.22,dmg:10,speed:560,color:'#dfefff'},
-  extra(c,p){ hairCap(c,'#3f9e52');
-    tri(c,[-9,-58,-8,-54.5,-6.5,-57.5],'#3f9e52'); tri(c,[9,-58,8,-54.5,6.5,-57.5],'#3f9e52');
+  extra(c,p){
+    c.fillStyle='#3f9e52';
+    c.beginPath();
+    c.moveTo(-8.5,-58);
+    c.quadraticCurveTo(-8.5,-68,0,-68);
+    c.quadraticCurveTo(8.5,-68,8.5,-58);
+    c.lineTo(7,-56); c.lineTo(5.5,-58); c.lineTo(4,-56); c.lineTo(2.5,-58);
+    c.lineTo(1,-56); c.lineTo(-0.5,-58); c.lineTo(-2,-56); c.lineTo(-3.5,-58);
+    c.lineTo(-5,-56); c.lineTo(-6.5,-58); c.lineTo(-8.5,-58);
+    c.closePath(); c.fill();
     c.fillRect(-9,-57,2.5,6);
-    eyeDots(c,'#5a4a2a');
-    c.fillStyle='#e8c44d'; c.beginPath(); c.arc(-7,-54.5,1,0,7); c.arc(-7,-56.4,1,0,7); c.arc(-7,-58.3,1,0,7); c.fill();
+    c.fillStyle='#e8c44d';
+    c.beginPath(); c.arc(-7,-54.5,1,0,7); c.arc(-7,-56.4,1,0,7); c.arc(-7,-58.3,1,0,7); c.fill();
     c.fillStyle='#2f8f4e'; c.fillRect(-9,-33,18,7);
-    if(!p.action||p.action.type==='pose'){ c.strokeStyle='#dfe3ea'; c.lineWidth=2;
-      c.beginPath(); c.moveTo(-9,-27); c.lineTo(-15,-35); c.moveTo(-9,-25); c.lineTo(-16,-30); c.stroke();
-      c.fillStyle='#e8c44d'; c.fillRect(-9,-29,2.5,3); }
+    if(!p.action||p.action.type==='pose'){
+      c.strokeStyle='#dfe3ea'; c.lineWidth=2;
+      c.beginPath(); c.moveTo(-8,-26); c.lineTo(-16.5,-33.5); c.moveTo(-8,-24); c.lineTo(-15.5,-28.5); c.stroke();
+      c.strokeStyle='#e8c44d'; c.beginPath(); c.moveTo(-8,-22); c.lineTo(-14.5,-25); c.stroke();
+      c.strokeStyle='#23262e'; c.beginPath(); c.moveTo(-8,-22.6); c.lineTo(-15,-27.2); c.stroke();
+      c.fillStyle='#c9a24a'; c.fillRect(-9,-29,2.5,3);
+    }
+    eyeDots(c,'#5a4a2a');
   } },
 { id:'saitama', name:'Saitama', series:'One Punch Man', hp:120, speed:3.0, pow:5, sword:false, fx:'#ffffff',
   colors:{gi:'#f2c437',skin:'#f2cfa8',pants:'#f2c437',hand:'#d23a30',shoe:'#d23a30'},
@@ -310,34 +388,53 @@ const ROSTER=[
   sp:{name:'Consecutive Punches',type:'burst',dmg:15,r:105,color:'#ffffff',cd:1.6},
   ult:{name:'SERIOUS PUNCH',type:'shockwave',dmg:30,color:'#ffffff'},
   pre(c,p,t){ const w=Math.sin(t*6)*2;
-    c.fillStyle='#f2f2f0'; c.beginPath();
-    c.moveTo(-6,-51); c.quadraticCurveTo(-14-w,-40,-16-w,-26); c.lineTo(-9-w*.5,-27);
-    c.quadraticCurveTo(-12,-40,-4,-52); c.closePath(); c.fill();
+    c.fillStyle='#f4f4f2'; c.beginPath();
+    c.moveTo(-6.5,-51.5);
+    c.quadraticCurveTo(-14-w,-44,-16.5-w,-33);
+    c.quadraticCurveTo(-19-w,-27,-14.5,-24);
+    c.quadraticCurveTo(-12.5,-32,-10.5,-39);
+    c.quadraticCurveTo(-8.5,-46,-4.5,-52.8);
+    c.closePath(); c.fill();
+    c.strokeStyle='#d8d8d2'; c.lineWidth=.8;
+    c.beginPath(); c.moveTo(-8,-50); c.quadraticCurveTo(-13,-40,-13.5,-30); c.stroke();
   },
-  extra(c){ c.fillStyle='rgba(255,255,255,.35)'; c.beginPath(); c.ellipse(-2.5,-61.5,2.8,1.6,-.5,0,7); c.fill();
-    eyeDots(c);
+  extra(c,p,t){ c.fillStyle='rgba(255,255,255,.4)'; c.beginPath(); c.ellipse(-2.6,-61.5,2.8,1.6,-.5,0,7); c.fill();
+    c.strokeStyle='rgba(0,0,0,.25)'; c.lineWidth=1;
+    c.beginPath(); c.moveTo(0,-52); c.lineTo(0,-34); c.stroke();
     c.fillStyle='#d23a30'; c.fillRect(-9,-31,18,4);
+    eyeDots(c,'#20242c');
   } },
 { id:'genos', name:'Genos', series:'One Punch Man', hp:90, speed:3.6, pow:3, sword:false, fx:'#ff8a3a',
   colors:{gi:'#23262f',skin:'#f4dcc4',pants:'#23262f',hand:'#33363f',shoe:'#181a20'},
   light:{name:'Cyborg Blow',dmg:8,range:56},
   sp:{name:'Incinerate',type:'volley',kind:'fire',n:3,interval:.12,dmg:6,speed:760,color:'#ff8a3a',cd:1.5},
   ult:{name:'MACHINE GUN BLOWS',type:'barrage',kind:'fire',n:10,interval:.11,dmg:3.5,speed:700,color:'#ff8a3a'},
-  extra(c){ hairCap(c,'#e8c86e');
-    tri(c,[-3,-66,-1.5,-70,0,-66],'#e8c86e'); tri(c,[2,-66,3.5,-70.5,5,-66],'#e8c86e'); tri(c,[-7,-64,-6,-68,-4.5,-64.5],'#e8c86e');
-    c.fillStyle='#4a4d55'; c.fillRect(2.6,-57,1,6); c.fillRect(6,-57,1,6);
+  extra(c,p,t){ hairCap(c,'#e8c86e');
+    tri(c,[-4,-66,-2,-71,0,-66],'#e8c86e');
+    tri(c,[1,-66,3,-71.5,5,-66],'#e8c86e');
+    tri(c,[-8.5,-63,-7-68.5,-4.5,-64],'#e8c86e');
+    c.fillStyle='#4a4d55'; c.fillRect(2.4,-56,1,5); c.fillRect(6,-56,1,5);
+    c.fillStyle='#ff8a3a'; c.fillRect(-1,-52,2,18);
+    c.fillStyle='#101216'; c.fillRect(-9,-31,18,3);
     eyeDots(c,'#ffb63c');
-    c.fillStyle='#ff8a3a'; c.fillRect(-1,-53,2,22);
+    if(p.buff>0){ c.fillStyle='rgba(255,182,60,.5)'; c.fillRect(2.4,-56,1,5); c.fillRect(6,-56,1,5); }
   } },
 { id:'tanjiro', name:'Tanjiro Kamado', series:'Demon Slayer', hp:105, speed:3.5, pow:4, sword:true, fx:'#4fc3e8',
   colors:{gi:'#e9e6dd',skin:'#f2c8a0',pants:'#26262b',hand:'#f2c8a0',shoe:'#26262b'},
   light:{name:'Water Slash',dmg:9,range:62},
   sp:{name:'Water Surface Slash',type:'proj',kind:'crescent',dmg:12,speed:680,size:1,color:'#4fc3e8',cd:1.4},
   ult:{name:'HINOKAMI KAGURA',type:'barrage',kind:'crescent',n:6,interval:.18,dmg:6,speed:720,color:'#ff7a30'},
-  extra(c){ hairCap(c,'#45232e');
-    tri(c,[-6,-65,-5,-70,-3.5,-65.5],'#45232e'); tri(c,[-1,-66,.5,-72,2,-66],'#45232e');
-    tri(c,[4,-65,5.5,-70,6.5,-64],'#45232e');
-    c.fillStyle='#a83228'; c.fillRect(-4.5,-63.5,4.5,2); c.fillRect(-3.5,-61.5,2,2);
+  extra(c){ c.fillStyle='#45242f'; c.beginPath();
+    c.moveTo(-9.5,-58);
+    c.lineTo(-7.8,-65.5); c.lineTo(-5.2,-64.2); c.lineTo(-3.4,-69.4);
+    c.lineTo(-1,-64.8); c.lineTo(.6,-70.8); c.lineTo(3,-64.4);
+    c.lineTo(5.2,-68.2); c.lineTo(7.4,-63.6); c.lineTo(9.5,-58);
+    c.arc(0,-58,9,Math.PI,2*Math.PI,false); c.closePath(); c.fill();
+    c.fillStyle='#b03028';
+    c.beginPath();
+    c.moveTo(-5,-60.5); c.lineTo(-2.5,-61); c.lineTo(-1,-58.5); c.lineTo(-3,-57.2);
+    c.lineTo(-4.5,-58.5); c.closePath(); c.fill();
+    c.fillStyle='#b03028'; c.fillRect(-4.6,-60.2,3.4,1.2);
     eyeDots(c,'#7a2030');
     c.fillStyle='#274a33';
     for(let r=0;r<6;r++)for(let cc=0;cc<4;cc++) if((r+cc)%2===0) c.fillRect(-9+cc*4.5,-53+r*4.5,4.5,4.5);
@@ -348,16 +445,35 @@ const ROSTER=[
   sp:{name:'Explosive Blood',type:'burst',dmg:14,r:120,color:'#ff9ec0',cd:1.7},
   ult:{name:'AWAKENED FORM',type:'awakening',dmg:20,r:170,buff:5,color:'#ff70a0'},
   pre(c){ c.fillStyle='#241a20'; c.beginPath();
-    c.moveTo(-9,-62); c.quadraticCurveTo(-14,-45,-13,-30); c.lineTo(-7,-31);
-    c.quadraticCurveTo(-9,-48,-5,-60); c.closePath(); c.fill();
-    c.fillStyle='#e88ca0'; c.fillRect(-13,-36,6.5,6);
+    c.moveTo(-8,-62);
+    c.quadraticCurveTo(-14.5,-50,-15.2,-34);
+    c.quadraticCurveTo(-15.6,-26.5,-11,-24.5);
+    c.quadraticCurveTo(-10,-31,-9.6,-37.5);
+    c.quadraticCurveTo(-9,-49,-4.5,-60.5);
+    c.closePath(); c.fill();
+    c.fillStyle='#e88ca0'; c.beginPath();
+    c.moveTo(-15.4,-31.8);
+    c.quadraticCurveTo(-15.2,-27,-11.2,-24.8);
+    c.quadraticCurveTo(-10.4,-29.5,-13.8,-33.5);
+    c.closePath(); c.fill();
   },
-  extra(c,p){ hairCap(c,'#241a20');
-    tri(c,[-7,-58,-5.5,-54,-4,-58.5],'#241a20'); tri(c,[0,-59,1.5,-54.5,3,-59],'#241a20');
-    tri(c,[5,-58,6.5,-54,8,-58],'#241a20');
-    tri(c,[-5.5,-54.7,-4,-58.3,-2.8,-54.7],'#e88ca0'); tri(c,[1.5,-55.2,3,-58.7,4.3,-55.2],'#e88ca0');
-    c.fillStyle='#a5793f'; rr(c,.5,-54.5,9.5,6.5,2); c.fill();
-    c.fillStyle='#6e4a28'; c.fillRect(.5,-51.7,9.5,.9);
+  extra(c,p){ c.fillStyle='#241a20'; c.beginPath();
+    c.moveTo(9,-59);
+    c.quadraticCurveTo(8,-63.6,6.4,-64.2);
+    c.lineTo(4.6,-57.8);
+    c.quadraticCurveTo(3.2,-63.8,1.4,-64.2);
+    c.lineTo(-.4,-58);
+    c.quadraticCurveTo(-2.2,-63.8,-4.2,-64.2);
+    c.lineTo(-6,-58.2);
+    c.quadraticCurveTo(-7.8,-64,-9.6,-59);
+    c.arc(0,-58,9,Math.PI,2*Math.PI,false); c.closePath(); c.fill();
+    tri(c,[3.3,-61,4.7,-57.9,2.4,-59.4],'#e88ca0');
+    tri(c,[-.2,-61.3,.9,-58.1,-1.6,-59.4],'#e88ca0');
+    tri(c,[-5.8,-61,-4.4,-58.2,-7.2,-59.5],'#e88ca0');
+    c.fillStyle='#a5793f'; rr(c,.2,-54.8,10,6.8,2.2); c.fill();
+    c.fillStyle='#6e4a28';
+    c.fillRect(1,-54.5,1.4,6.5); c.fillRect(8.1,-54.5,1.4,6.5);
+    c.fillRect(.5,-51.7,9.5,.9);
     eyeDots(c,p.buff>0?'#ff4d80':'#e0608a');
     c.fillStyle='#5a2c3a'; c.fillRect(-9,-31,18,4);
     c.fillStyle='#efe6e0'; for(let i=0;i<3;i++) c.fillRect(-7+i*5,-30.5,2.5,3);
@@ -842,7 +958,7 @@ function drawFighter(c,p,t){
     else if(a.type==='volley'||a.type==='barrage')fa=[24,-50];
   }
   // back arm
-  limb(c,-7,-46,ba[0],ba[1],5,C.gi); c.fillStyle=C.hand; c.beginPath(); c.arc(ba[0],ba[1],3,0,7); c.fill();
+  limb(c,-7,-46,ba[0],ba[1],5,C.sleeve||C.gi); c.fillStyle=C.hand; c.beginPath(); c.arc(ba[0],ba[1],3,0,7); c.fill();
   // legs
   const walking=p.onGround&&Math.abs(p.vx)>40&&!p.action;
   const wph=walking?Math.sin(t*11)*5:0;
@@ -857,7 +973,7 @@ function drawFighter(c,p,t){
   // hair + face + outfit details
   ch.extra(c,p,t);
   // front arm
-  limb(c,7,-46,fa[0],fa[1],5,C.gi); c.fillStyle=C.hand; c.beginPath(); c.arc(fa[0],fa[1],3,0,7); c.fill();
+  limb(c,7,-46,fa[0],fa[1],5,C.sleeve||C.gi); c.fillStyle=C.hand; c.beginPath(); c.arc(fa[0],fa[1],3,0,7); c.fill();
   // katana during slash
   if(p.action&&p.action.type==='light'&&ch.sword){ limb(c,fa[0],fa[1],fa[0]+16,fa[1]-2,3,'#e8ecef'); }
   // charge orb
