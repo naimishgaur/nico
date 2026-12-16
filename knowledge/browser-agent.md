@@ -8,4 +8,5 @@ Updated: 2026-12-16
 - **Agents:** user-created only, no presets (first run = "Build your first agent" onboarding + Starter template); persisted in `localStorage`; shareable via `#agent=` URL hash with optional VFS snapshot.
 - **State keys:** `browser_agent_vfs_v1`, `browser_agent_memory_v1`, `browser_agent_todos_v1`, `browser_agent_llm_settings_v1`, `browser_agent_profiles_v1`, `browser_agent_conversations_v1`.
 - **UI (2026-12-16 restyle):** ChatGPT-like — slim sidebar (new chat, agents, chat history, engine `<details>`), centered thread + greeting + pill composer, header model picker, slide-in canvas for preview/files/activity.
+- **Plans (demo billing):** `src/plans.js` — Starter free (135M CPU), Basic $10 (SmolLM2-360M WebGPU), Plus $20 (Qwen3-0.6B), Pro $30 (both), Max $40 (5 WebGPU models); cloud presets never gated. Plan in `vervox_plan_v1`; two-click demo checkout, no real charges. Stripe = replace `savePlan` + add backend.
 - **Verified 2026-12-16:** headless-browser smoke (0 console errors, tools + mock loop + parser repairs). Model weights not pre-fetched.

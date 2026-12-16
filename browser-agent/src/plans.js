@@ -1,0 +1,90 @@
+// Vervox subscription plans → model access.
+//
+// Values match the unified picker (`<backend>::<modelId>`). `cloud::*`
+// presets stay open on every plan: users bring their own provider API key,
+// so there is nothing for Vervox to gate there.
+//
+// Demo billing: the active plan id is stored in localStorage only
+// (PLAN_KEY). No real charges happen in this build — swapping `savePlan`
+// for a Stripe entitlement check is the documented upgrade path.
+export const PLAN_KEY = "vervox_plan_v1";
+
+const W = (id) => `webllm::${id}`;
+const T = (id) => `transformers::${id}`;
+
+export const PLANS = [
+  {
+    id: "free",
+    name: "Starter",
+    price: 0,
+    tagline: "Try Vervox in your browser",
+    features: ["1 small CPU model", "All 4 agents tools", "Bring-your-own API keys"],
+    models: [T("onnx-community/SmolLM2-135M-Instruct-ONNX")],
+  },
+  {
+    id: "basic",
+    name: "Basic",
+    price: 10,
+    tagline: "1 solid small model on WebGPU",
+    features: ["SmolLM2 360M (WebGPU)", "Faster than CPU", "Bring-your-own API keys"],
+    models: [W("SmolLM2-360M-Instruct-q4f16_1-MLC")],
+  },
+  {
+    id: "plus",
+    name: "Plus",
+    price: 20,
+    tagline: "1 strong everyday model",
+    features: ["Qwen3 0.6B (WebGPU)", "Best quality-per-MB", "Bring-your-own API keys"],
+    models: [W("Qwen3-0.6B-q4f16_1-MLC")],
+  },
+  {
+    id: "pro",
+    name: "Pro",
+    price: 30,
+    tagline: "Both paid models",
+    features: ["SmolLM2 360M + Qwen3 0.6B", "Switch per task", "Bring-your-own API keys"],
+    models: [
+      W("SmolLM2-360M-Instruct-q4f16_1-MLC"),
+      W("Qwen3-0.6B-q4f16_1-MLC"),
+    ],
+  },
+  {
+    id: "max",
+    name: "Max",
+    price: 40,
+    tagline: "The full 5-model WebGPU lineup",
+    features: ["All 5 WebGPU models", "Up to 3B params (Hermes 3)", "Coder 1.5B for code tasks"],
+    models: [
+      W("Qwen3-0.6B-q4f16_1-MLC"),
+      W("Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC"),
+      W("Qwen3-1.7B-q4f16_1-MLC"),
+      W("Hermes-3-Llama-3.2-3B-q4f16_1-MLC"),
+      W("SmolLM2-360M-Instruct-q4f16_1-MLC"),
+    ],
+  },
+];
+
+export function getPlan(id) {
+  return PLANS.find((p) => p.id === id) || PLANS[0];
+}
+
+export function loadPlanId() {
+  try {
+    const id = localStorage.getItem(PLAN_KEY);
+    return PLANS.some((p) => p.id === id) ? id : "free";
+  } catch {
+    return "free";
+  }
+}
+
+/** Cloud/API presets are never gated (user's own provider key). */
+export function isModelAllowed(planId, pickerValue) {
+  if (String(pickerValue).startsWith("cloud::")) return true;
+  return getPlan(planId).models.includes(pickerValue);
+}
+
+/** Cheapest plan that unlocks a picker value — for 🔒 labels. */
+export function minPlanForModel(pickerValue) {
+  if (String(pickerValue).startsWith("cloud::")) return null;
+  return PLANS.find((p) => p.models.includes(pickerValue)) || null;
+}

@@ -1,10 +1,11 @@
 import { BrowserVFS, AgentMemoryStore, AgentTodoStore, BrowserToolbox, TOOL_DEFINITIONS, STARTER_FILES } from "./tools.js";
 import { BrowserLLMRuntime, WEBLLM_MODELS, TRANSFORMERS_MODELS, CLOUD_PRESETS, probeWebGPU } from "./llm.js";
 import { AgentRegistry, sanitizeAgentConfig, encodeAgentToHash, decodeAgentFromHash, runAgentLoop, parseAssistantOutput } from "./agent.js";
+import { PLANS, getPlan, loadPlanId, isModelAllowed, minPlanForModel, PLAN_KEY } from "./plans.js";
 
 const $ = (id) => document.getElementById(id);
 const els = {};
-["gpuBadge","tokRateBadge","backendSelect","webllmControls","webllmModelSelect","transformersControls","tfModelSelect","cloudControls","cloudPresetSelect","cloudBaseUrlInput","cloudModelInput","cloudKeyInput","loadModelBtn","clearCacheBtn","progressWrap","progressFill","progressCaption","engineStatusDot","engineStatusText","agentList","newAgentBtn","activeAgentIcon","activeAgentName","editAgentBtn","shareAgentBtn","resetChatBtn","timeline","promptInput","sendBtn","stopBtn","loopStepLabel","enabledToolsCount","previewFileSelect","refreshPreviewBtn","popoutPreviewBtn","previewFrame","vfsFileList","vfsEditor","newFileBtn","saveFileBtn","previewCurrentFileBtn","downloadFileBtn","deleteFileBtn","resetVfsBtn","todoListContainer","clearTodosBtn","memKeyInput","memValInput","addMemBtn","memoryListContainer","clearMemBtn","manualToolSelect","manualToolArgs","runManualToolBtn","manualToolOutput","workerConsoleLog","clearConsoleBtn","agentModal","modalHeading","closeModalBtn","agentNameInput","agentRoleInput","agentIconInput","agentStepsInput","agentTempInput","agentPromptInput","agentMissionsInput","agentToolsGrid","deleteAgentBtn","templateAgentBtn","exportAgentJsonBtn","saveAgentBtn","toast","sidebar","sideCollapseBtn","sideExpandBtn","newChatBtn","chatList","deleteChatBtn","topModelSelect","canvasToggleBtn","canvasCloseBtn"].forEach((id) => { els[id] = $(id); });
+["gpuBadge","tokRateBadge","backendSelect","webllmControls","webllmModelSelect","transformersControls","tfModelSelect","cloudControls","cloudPresetSelect","cloudBaseUrlInput","cloudModelInput","cloudKeyInput","loadModelBtn","clearCacheBtn","progressWrap","progressFill","progressCaption","engineStatusDot","engineStatusText","agentList","newAgentBtn","activeAgentIcon","activeAgentName","editAgentBtn","shareAgentBtn","resetChatBtn","timeline","promptInput","sendBtn","stopBtn","loopStepLabel","enabledToolsCount","previewFileSelect","refreshPreviewBtn","popoutPreviewBtn","previewFrame","vfsFileList","vfsEditor","newFileBtn","saveFileBtn","previewCurrentFileBtn","downloadFileBtn","deleteFileBtn","resetVfsBtn","todoListContainer","clearTodosBtn","memKeyInput","memValInput","addMemBtn","memoryListContainer","clearMemBtn","manualToolSelect","manualToolArgs","runManualToolBtn","manualToolOutput","workerConsoleLog","clearConsoleBtn","agentModal","modalHeading","closeModalBtn","agentNameInput","agentRoleInput","agentIconInput","agentStepsInput","agentTempInput","agentPromptInput","agentMissionsInput","agentToolsGrid","deleteAgentBtn","templateAgentBtn","exportAgentJsonBtn","saveAgentBtn","toast","sidebar","sideCollapseBtn","sideExpandBtn","newChatBtn","chatList","deleteChatBtn","plansBtn","planBadge","pricingModal","planCardsGrid","closePricingBtn","topModelSelect","canvasToggleBtn","canvasCloseBtn"].forEach((id) => { els[id] = $(id); });
 
 let toastTimer = null;
 function toast(msg) {
@@ -34,6 +35,7 @@ function renderMarkdownLite(text) {
 
 // ---------- State ----------
 const registry = new AgentRegistry();
+let planId = loadPlanId();
 let activeAgentId = registry.listAll()[0]?.id || null;
 let activeAgent = activeAgentId ? registry.getById(activeAgentId) : undefined;
 let conversationHistory = [];
@@ -80,13 +82,83 @@ const llm = new BrowserLLMRuntime({
 // ---------- Unified top model picker ----------
 function topPickerOptions() {
   const opts = [];
-  for (const m of WEBLLM_MODELS) opts.push({ value: `webllm::${m.id}`, label: `${m.label} · WebGPU` });
-  for (const m of TRANSFORMERS_MODELS) opts.push({ value: `transformers::${m.id}`, label: `${m.label} · CPU` });
-  for (const [k, p] of Object.entries(CLOUD_PRESETS)) opts.push({ value: `cloud::${k}`, label: `${p.label} · API` });
+  for (const m of WEBLLM_MODELS) opts.push(planGatedOption(`webllm::${m.id}`, `${m.label} · WebGPU`));
+  for (const m of TRANSFORMERS_MODELS) opts.push(planGatedOption(`transformers::${m.id}`, `${m.label} · CPU`));
+  for (const [k, p] of Object.entries(CLOUD_PRESETS)) opts.push({ value: `cloud::${k}`, label: `${p.label} · API`, locked: false });
   return opts;
 }
+function planGatedOption(value, label) {
+  if (isModelAllowed(planId, value)) return { value, label, locked: false };
+  const need = minPlanForModel(value);
+  return { value, label: `🔒 ${label} · ${need ? need.name : ""}`, locked: true };
+}
+function currentPickerValue() {
+  const s = llm.settings;
+  return s.backend === "cloud" ? `cloud::${s.cloudPreset}` : `${s.backend}::${s.backend === "webllm" ? s.webllmModel : s.transformersModel}`;
+}
+function enforcePlanModel() {
+  if (isModelAllowed(planId, currentPickerValue())) return false;
+  const first = getPlan(planId).models[0];
+  const sep = first.indexOf("::");
+  const backend = first.slice(0, sep);
+  const model = first.slice(sep + 2);
+  if (backend === "webllm") {
+    llm.saveSettings({ backend, webllmModel: model });
+    els.webllmModelSelect.value = model;
+  } else {
+    llm.saveSettings({ backend, transformersModel: model });
+    els.tfModelSelect.value = model;
+  }
+  els.backendSelect.value = backend;
+  syncBackendVisibility();
+  syncTopPicker();
+  return true;
+}
+function setPlan(id) {
+  planId = getPlan(id).id;
+  try { localStorage.setItem(PLAN_KEY, planId); } catch {}
+  fillEngineSelects();
+  buildTopPicker();
+  const switched = enforcePlanModel();
+  renderPlanBadge();
+  renderPlanCards();
+  toast(switched ? `Plan: ${getPlan(planId).name} — model switched to your plan` : `Plan: ${getPlan(planId).name}`);
+}
+function renderPlanBadge() {
+  const p = getPlan(planId);
+  els.planBadge.textContent = p.price ? `${p.name} ($${p.price}/mo)` : `${p.name} (free)`;
+}
+let pendingPlanConfirm = null;
+function renderPlanCards() {
+  els.planCardsGrid.innerHTML = "";
+  for (const p of PLANS) {
+    const card = document.createElement("div");
+    card.className = "plan-card" + (p.id === planId ? " current" : "");
+    const feats = p.features.map((f) => `<li>${escapeHtml(f)}</li>`).join("");
+    card.innerHTML = `<div class="plan-name">${escapeHtml(p.name)}</div>
+      <div class="plan-price">$${p.price}<small>/mo</small></div>
+      <div class="plan-tag">${escapeHtml(p.tagline)}</div>
+      <ul class="plan-feats">${feats}</ul>`;
+    const btn = document.createElement("button");
+    btn.className = "btn" + (p.id === planId ? "" : " btn-primary");
+    if (p.id === planId) { btn.textContent = "Current plan"; btn.disabled = true; }
+    else if (pendingPlanConfirm === p.id) { btn.textContent = `Confirm $${p.price}/mo (demo)`; btn.classList.add("btn-primary"); }
+    else btn.textContent = p.price ? `Subscribe $${p.price}` : "Downgrade";
+    btn.addEventListener("click", () => {
+      if (p.id === planId) return;
+      if (pendingPlanConfirm !== p.id) { pendingPlanConfirm = p.id; renderPlanCards(); return; }
+      pendingPlanConfirm = null;
+      setPlan(p.id);
+    });
+    card.appendChild(btn);
+    els.planCardsGrid.appendChild(card);
+  }
+}
+els.plansBtn.addEventListener("click", () => { pendingPlanConfirm = null; renderPlanCards(); els.pricingModal.classList.add("open"); });
+els.closePricingBtn.addEventListener("click", () => els.pricingModal.classList.remove("open"));
+els.pricingModal.addEventListener("click", (e) => { if (e.target === els.pricingModal) els.pricingModal.classList.remove("open"); });
 function buildTopPicker() {
-  els.topModelSelect.innerHTML = topPickerOptions().map((o) => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join("");
+  els.topModelSelect.innerHTML = topPickerOptions().map((o) => `<option value="${escapeHtml(o.value)}"${o.locked ? " disabled" : ""}>${escapeHtml(o.label)}</option>`).join("");
   syncTopPicker();
 }
 function syncTopPicker() {
@@ -116,8 +188,14 @@ els.topModelSelect.addEventListener("change", () => {
 
 // ---------- Engine panel ----------
 function fillEngineSelects() {
-  els.webllmModelSelect.innerHTML = WEBLLM_MODELS.map((m) => `<option value="${m.id}">${escapeHtml(m.label)} · ${escapeHtml(m.size)}</option>`).join("");
-  els.tfModelSelect.innerHTML = TRANSFORMERS_MODELS.map((m) => `<option value="${m.id}">${escapeHtml(m.label)} · ${escapeHtml(m.size)}</option>`).join("");
+  els.webllmModelSelect.innerHTML = WEBLLM_MODELS.map((m) => {
+    const o = planGatedOption(`webllm::${m.id}`, `${m.label} · ${m.size}`);
+    return `<option value="${m.id}"${o.locked ? " disabled" : ""}>${escapeHtml(o.label)}</option>`;
+  }).join("");
+  els.tfModelSelect.innerHTML = TRANSFORMERS_MODELS.map((m) => {
+    const o = planGatedOption(`transformers::${m.id}`, `${m.label} · ${m.size}`);
+    return `<option value="${m.id}"${o.locked ? " disabled" : ""}>${escapeHtml(o.label)}</option>`;
+  }).join("");
   els.cloudPresetSelect.innerHTML = Object.entries(CLOUD_PRESETS).map(([k, p]) => `<option value="${k}">${escapeHtml(p.label)}</option>`).join("");
   const s = llm.settings;
   els.backendSelect.value = s.backend;
@@ -773,6 +851,8 @@ async function init() {
   activeAgent = registry.getById(activeAgentId);
   fillEngineSelects();
   buildTopPicker();
+  enforcePlanModel();
+  renderPlanBadge();
   fillManualTools();
   renderAgentList();
   renderChatList();

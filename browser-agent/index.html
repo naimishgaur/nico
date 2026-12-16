@@ -33,6 +33,11 @@
         </div>
 
         <div class="side-group">
+          <div class="side-label">Subscription</div>
+          <button id="plansBtn" class="ghost-btn">💎 <span id="planBadge">Starter (free)</span> · View plans</button>
+        </div>
+
+        <div class="side-group">
           <div class="side-label">Browser engine</div>
           <details id="engineDetails" class="engine-details">
             <summary>
@@ -233,6 +238,17 @@
           <button id="saveAgentBtn" class="btn btn-primary">Save agent</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <div id="pricingModal" class="modal">
+    <div class="modal-card pricing-card">
+      <div class="modal-head">
+        <h2>Vervox plans</h2>
+        <button id="closePricingBtn" class="icon-btn">✕</button>
+      </div>
+      <p class="pricing-sub">Unlock bigger open models for in-browser inference. Demo checkout — no real charge yet.</p>
+      <div id="planCardsGrid" class="plan-grid"></div>
     </div>
   </div>
 
