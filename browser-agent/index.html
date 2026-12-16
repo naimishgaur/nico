@@ -3,97 +3,136 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BrowserAgent — Client-Side LLM Agent Host</title>
+  <title>BrowserAgent — Chat with in-browser agents</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div class="studio-shell">
-    <aside class="sidebar">
-      <div class="brand-bar">
+  <div class="app">
+    <!-- SLIM SIDEBAR: chats, agents, engine -->
+    <aside class="side" id="sidebar">
+      <div class="side-top">
         <div class="brand-title"><span class="brand-dot"></span><span>BrowserAgent</span></div>
-        <span id="gpuBadge" class="gpu-pill">Probing GPU…</span>
+        <button id="sideCollapseBtn" class="icon-btn" title="Hide sidebar">☰</button>
       </div>
-      <section class="sidebar-section">
-        <div class="section-heading">
-          <span>Browser LLM Engine</span>
-          <span id="tokRateBadge" style="font-family: var(--font-mono); color: var(--accent);"></span>
+
+      <button id="newChatBtn" class="new-chat-btn">＋ New chat</button>
+
+      <div class="side-scroll">
+        <div class="side-group">
+          <div class="side-label">Agents</div>
+          <div id="agentList" class="agent-list"></div>
+          <button id="newAgentBtn" class="ghost-btn">＋ Build an agent</button>
         </div>
-        <label class="field-label" for="backendSelect">Execution Backend</label>
-        <select id="backendSelect">
-          <option value="webllm">In-Browser WebGPU (WebLLM)</option>
-          <option value="transformers">In-Browser CPU/WASM (Transformers.js)</option>
-          <option value="cloud">Direct Browser API (OpenRouter / OpenAI / Local)</option>
-        </select>
-        <div id="webllmControls">
-          <label class="field-label" for="webllmModelSelect">WebGPU Model (Cached in Browser)</label>
-          <select id="webllmModelSelect"></select>
+
+        <div class="side-group">
+          <div class="side-label">Chats</div>
+          <div id="chatList" class="chat-list"></div>
         </div>
-        <div id="transformersControls" style="display: none;">
-          <label class="field-label" for="tfModelSelect">ONNX Model (Universal WASM/CPU)</label>
-          <select id="tfModelSelect"></select>
+
+        <div class="side-group">
+          <div class="side-label">Browser engine</div>
+          <details id="engineDetails" class="engine-details">
+            <summary>
+              <span id="engineStatusDot" class="dot"></span>
+              <span id="engineStatusText">Idle — pick a model above</span>
+            </summary>
+            <div class="engine-body">
+              <label class="field-label" for="backendSelect">Backend</label>
+              <select id="backendSelect">
+                <option value="webllm">WebGPU (WebLLM)</option>
+                <option value="transformers">CPU/WASM (Transformers.js)</option>
+                <option value="cloud">Direct API (OpenRouter / OpenAI / Local)</option>
+              </select>
+              <div id="webllmControls">
+                <label class="field-label" for="webllmModelSelect">WebGPU model</label>
+                <select id="webllmModelSelect"></select>
+              </div>
+              <div id="transformersControls" style="display: none;">
+                <label class="field-label" for="tfModelSelect">ONNX model</label>
+                <select id="tfModelSelect"></select>
+              </div>
+              <div id="cloudControls" style="display: none;">
+                <label class="field-label" for="cloudPresetSelect">Provider</label>
+                <select id="cloudPresetSelect"></select>
+                <label class="field-label" for="cloudBaseUrlInput">Endpoint URL</label>
+                <input id="cloudBaseUrlInput" type="text" placeholder="https://openrouter.ai/api/v1" />
+                <label class="field-label" for="cloudModelInput">Model ID</label>
+                <input id="cloudModelInput" type="text" placeholder="openai/gpt-4o-mini" />
+                <label class="field-label" for="cloudKeyInput">API key (this browser only)</label>
+                <input id="cloudKeyInput" type="password" placeholder="sk-... (blank for localhost)" />
+              </div>
+              <div class="engine-actions">
+                <button id="loadModelBtn" class="btn btn-primary">Load</button>
+                <button id="clearCacheBtn" class="btn btn-sm" title="Delete cached model weights">Purge</button>
+              </div>
+              <div id="progressWrap" class="progress-wrap">
+                <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+                <div id="progressCaption" class="progress-caption">Waiting…</div>
+              </div>
+            </div>
+          </details>
         </div>
-        <div id="cloudControls" style="display: none;">
-          <label class="field-label" for="cloudPresetSelect">Provider Preset</label>
-          <select id="cloudPresetSelect"></select>
-          <label class="field-label" for="cloudBaseUrlInput">Endpoint Base URL</label>
-          <input id="cloudBaseUrlInput" type="text" placeholder="https://openrouter.ai/api/v1" />
-          <label class="field-label" for="cloudModelInput">Model ID</label>
-          <input id="cloudModelInput" type="text" placeholder="openai/gpt-4o-mini" />
-          <label class="field-label" for="cloudKeyInput">API Key (localStorage only)</label>
-          <input id="cloudKeyInput" type="password" placeholder="sk-... (leave blank for localhost)" />
-        </div>
-        <div class="engine-actions">
-          <button id="loadModelBtn" class="btn btn-primary">Load Engine</button>
-          <button id="clearCacheBtn" class="btn btn-sm" title="Delete cached model weights">Purge Cache</button>
-        </div>
-        <div id="progressWrap" class="progress-wrap">
-          <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
-          <div id="progressCaption" class="progress-caption">Waiting…</div>
-        </div>
-        <div class="status-row">
-          <span class="status-indicator"><span id="engineStatusDot" class="dot"></span><span id="engineStatusText">Idle — Load model or send prompt</span></span>
-        </div>
-      </section>
-      <section class="sidebar-section" style="flex: 1; border-bottom: none;">
-        <div class="section-heading"><span>Hosted Agents</span><button id="newAgentBtn" class="btn btn-sm">+ New Agent</button></div>
-        <div id="agentList" class="agent-list"></div>
-      </section>
+      </div>
+
+      <div class="side-bottom">
+        <span id="gpuBadge" class="gpu-pill">Probing GPU…</span>
+        <span id="tokRateBadge" class="tok-rate"></span>
+      </div>
     </aside>
-    <main class="center-pane">
-      <header class="center-header">
-        <div class="active-agent-header">
-          <div id="activeAgentIcon" class="agent-icon">⚡</div>
-          <div>
-            <div id="activeAgentName" class="active-agent-title">App Forge</div>
-            <div id="activeAgentRole" class="active-agent-sub">UI & Mini-App Builder</div>
-          </div>
+
+    <!-- CENTER: chat thread -->
+    <main class="main">
+      <header class="chat-header">
+        <button id="sideExpandBtn" class="icon-btn" title="Show sidebar" style="display: none;">☰</button>
+        <div id="activeAgentIcon" class="agent-icon">⚡</div>
+        <div class="header-titles">
+          <div id="activeAgentName" class="active-agent-title">App Forge</div>
+          <select id="topModelSelect" class="model-picker" title="Browser LLM engine + model"></select>
         </div>
         <div class="header-actions">
-          <button id="editAgentBtn" class="btn btn-sm">Configure</button>
-          <button id="shareAgentBtn" class="btn btn-sm" title="Encode agent into shareable URL">Host / Share URL</button>
-          <button id="resetChatBtn" class="btn btn-sm">Clear Run</button>
+          <button id="canvasToggleBtn" class="icon-btn" title="Toggle workspace canvas">◫</button>
+          <button id="shareAgentBtn" class="icon-btn" title="Copy shareable agent URL">⤴</button>
+          <button id="editAgentBtn" class="icon-btn" title="Configure agent">⚙</button>
+          <button id="resetChatBtn" class="icon-btn" title="Clear this run">🗑</button>
         </div>
       </header>
+
       <div id="timeline" class="timeline"></div>
-      <footer class="composer">
-        <div class="composer-box">
-          <textarea id="promptInput" rows="2" placeholder="Give the browser agent a goal… (Enter to run, Shift+Enter for newline)"></textarea>
-          <button id="sendBtn" class="btn btn-primary" style="height: 44px; padding: 0 16px;">Run Agent</button>
-          <button id="stopBtn" class="btn btn-danger" style="height: 44px; display: none;">Stop</button>
+
+      <footer class="composer-zone">
+        <div class="composer">
+          <textarea
+            id="promptInput"
+            rows="1"
+            placeholder="Message your browser agent… (Enter to run, Shift+Enter for newline)"
+          ></textarea>
+          <div class="composer-row">
+            <span id="loopStepLabel" class="composer-hint">Idle</span>
+            <span id="enabledToolsCount" class="composer-hint"></span>
+            <span class="composer-spacer"></span>
+            <button id="stopBtn" class="btn btn-danger btn-sm" style="display: none;">■ Stop</button>
+            <button id="sendBtn" class="send-btn" title="Run agent">↑</button>
+          </div>
         </div>
-        <div class="composer-footer"><span id="loopStepLabel">Idle · 0 steps</span><span id="enabledToolsCount"></span></div>
+        <div class="composer-footnote">Agents run 100% in this browser — files, memory & tools never leave your machine (except direct-API calls).</div>
       </footer>
     </main>
-    <section class="workspace-pane">
-      <nav class="tabs-bar">
-        <button class="tab-btn active" data-tab="preview">Live Preview</button>
-        <button class="tab-btn" data-tab="vfs">Files (VFS)</button>
-        <button class="tab-btn" data-tab="state">Tasks & Memory</button>
-        <button class="tab-btn" data-tab="sandbox">Tool Sandbox</button>
-      </nav>
+
+    <!-- CANVAS: slides in for previews / files / activity -->
+    <aside class="canvas" id="canvas">
+      <div class="canvas-head">
+        <nav class="tabs-bar">
+          <button class="tab-btn active" data-tab="preview">Preview</button>
+          <button class="tab-btn" data-tab="vfs">Files</button>
+          <button class="tab-btn" data-tab="state">Activity</button>
+          <button class="tab-btn" data-tab="sandbox">Tools</button>
+        </nav>
+        <button id="canvasCloseBtn" class="icon-btn" title="Close workspace">✕</button>
+      </div>
+
       <div id="tab-preview" class="tab-panel active">
         <div class="pane-toolbar">
-          <select id="previewFileSelect" style="max-width: 210px;"></select>
+          <select id="previewFileSelect" style="max-width: 200px;"></select>
           <div style="display: flex; gap: 5px;">
             <button id="refreshPreviewBtn" class="btn btn-sm">Reload</button>
             <button id="popoutPreviewBtn" class="btn btn-sm">Pop Out</button>
@@ -101,6 +140,7 @@
         </div>
         <iframe id="previewFrame" class="preview-frame" sandbox="allow-scripts allow-forms allow-modals" title="Agent Live Sandbox Preview"></iframe>
       </div>
+
       <div id="tab-vfs" class="tab-panel">
         <div class="pane-toolbar">
           <div style="display: flex; gap: 5px;">
@@ -119,14 +159,15 @@
           <textarea id="vfsEditor" class="vfs-editor" spellcheck="false"></textarea>
         </div>
       </div>
+
       <div id="tab-state" class="tab-panel">
         <div class="scroll-pad">
           <div>
-            <div class="section-heading"><span>Agent Task Checklist</span><button id="clearTodosBtn" class="btn btn-sm">Clear</button></div>
+            <div class="section-heading"><span>Task checklist</span><button id="clearTodosBtn" class="btn btn-sm">Clear</button></div>
             <div id="todoListContainer"></div>
           </div>
           <div>
-            <div class="section-heading"><span>Persistent Browser Memory</span><button id="clearMemBtn" class="btn btn-sm">Clear</button></div>
+            <div class="section-heading"><span>Memory</span><button id="clearMemBtn" class="btn btn-sm">Clear</button></div>
             <div style="display: flex; gap: 6px; margin-bottom: 8px;">
               <input id="memKeyInput" type="text" placeholder="key" style="flex: 1;" />
               <input id="memValInput" type="text" placeholder="value" style="flex: 2;" />
@@ -134,61 +175,63 @@
             </div>
             <div id="memoryListContainer"></div>
           </div>
+          <div>
+            <div class="section-heading"><span>Worker console</span><button id="clearConsoleBtn" class="btn btn-sm">Clear</button></div>
+            <pre id="workerConsoleLog" class="tool-pre" style="min-height: 100px;">(Worker console idle)</pre>
+          </div>
         </div>
       </div>
+
       <div id="tab-sandbox" class="tab-panel">
         <div class="scroll-pad">
-          <div>
-            <div class="section-heading"><span>Direct Browser Tool Tester</span></div>
-            <label class="field-label" for="manualToolSelect">Tool</label>
-            <select id="manualToolSelect"></select>
-            <label class="field-label" for="manualToolArgs">JSON Arguments</label>
-            <textarea id="manualToolArgs" rows="4" style="font-family: var(--font-mono); font-size: 11.5px;"></textarea>
-            <div style="margin-top: 8px; display: flex; justify-content: flex-end;">
-              <button id="runManualToolBtn" class="btn btn-sm btn-primary">Execute Tool in Browser</button>
-            </div>
-            <pre id="manualToolOutput" class="tool-pre" style="margin-top: 8px; display: none;"></pre>
+          <div class="section-heading"><span>Direct tool tester</span></div>
+          <label class="field-label" for="manualToolSelect">Tool</label>
+          <select id="manualToolSelect"></select>
+          <label class="field-label" for="manualToolArgs">JSON arguments</label>
+          <textarea id="manualToolArgs" rows="4" style="font-family: var(--font-mono); font-size: 11.5px;"></textarea>
+          <div style="margin-top: 8px; display: flex; justify-content: flex-end;">
+            <button id="runManualToolBtn" class="btn btn-sm btn-primary">Execute in browser</button>
           </div>
-          <div>
-            <div class="section-heading"><span>Web Worker JS Console Stream</span><button id="clearConsoleBtn" class="btn btn-sm">Clear</button></div>
-            <pre id="workerConsoleLog" class="tool-pre" style="min-height: 120px;">(Worker console idle)</pre>
-          </div>
+          <pre id="manualToolOutput" class="tool-pre" style="margin-top: 8px; display: none;"></pre>
         </div>
       </div>
-    </section>
+    </aside>
   </div>
+
+  <!-- AGENT BUILDER MODAL -->
   <div id="agentModal" class="modal-backdrop">
     <div class="modal-card">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-        <h3 id="modalHeading" style="margin: 0; font-size: 15px;">Configure Hosted Agent</h3>
+        <h3 id="modalHeading" style="margin: 0; font-size: 15px;">Configure agent</h3>
         <button id="closeModalBtn" class="btn btn-sm">✕</button>
       </div>
       <div class="modal-grid">
-        <div><label class="field-label" for="agentNameInput">Agent Name</label><input id="agentNameInput" type="text" placeholder="e.g. Data Visualizer" /></div>
-        <div><label class="field-label" for="agentRoleInput">Role Tagline</label><input id="agentRoleInput" type="text" placeholder="e.g. SVG & Chart Specialist" /></div>
+        <div><label class="field-label" for="agentNameInput">Name</label><input id="agentNameInput" type="text" placeholder="e.g. Data Visualizer" /></div>
+        <div><label class="field-label" for="agentRoleInput">Tagline</label><input id="agentRoleInput" type="text" placeholder="e.g. SVG & Chart Specialist" /></div>
       </div>
       <div class="modal-grid">
-        <div><label class="field-label" for="agentIconInput">Icon (Emoji)</label><input id="agentIconInput" type="text" maxlength="4" value="🤖" /></div>
+        <div><label class="field-label" for="agentIconInput">Icon (emoji)</label><input id="agentIconInput" type="text" maxlength="4" value="🤖" /></div>
         <div class="modal-grid">
-          <div><label class="field-label" for="agentStepsInput">Max Steps</label><input id="agentStepsInput" type="number" min="1" max="15" value="6" /></div>
+          <div><label class="field-label" for="agentStepsInput">Max steps</label><input id="agentStepsInput" type="number" min="1" max="15" value="6" /></div>
           <div><label class="field-label" for="agentTempInput">Temp</label><input id="agentTempInput" type="number" step="0.05" min="0" max="1.5" value="0.3" /></div>
         </div>
       </div>
-      <label class="field-label" for="agentPromptInput">System Prompt</label>
+      <label class="field-label" for="agentPromptInput">System prompt</label>
       <textarea id="agentPromptInput" rows="5"></textarea>
-      <label class="field-label" for="agentMissionsInput">Starter Mission Prompts (one per line)</label>
+      <label class="field-label" for="agentMissionsInput">Starter suggestions (one per line)</label>
       <textarea id="agentMissionsInput" rows="3"></textarea>
-      <label class="field-label">Enabled Browser Sandbox Tools</label>
+      <label class="field-label">Browser tools</label>
       <div id="agentToolsGrid" class="tools-check-grid"></div>
       <div style="margin-top: 16px; display: flex; justify-content: space-between; gap: 8px;">
-        <button id="deleteAgentBtn" class="btn btn-danger btn-sm">Delete Custom</button>
+        <button id="deleteAgentBtn" class="btn btn-danger btn-sm">Delete custom</button>
         <div style="display: flex; gap: 8px;">
           <button id="exportAgentJsonBtn" class="btn btn-sm">Export JSON</button>
-          <button id="saveAgentBtn" class="btn btn-primary">Save & Host Agent</button>
+          <button id="saveAgentBtn" class="btn btn-primary">Save agent</button>
         </div>
       </div>
     </div>
   </div>
+
   <div id="toast" class="toast"></div>
   <script type="module" src="./src/app.js"></script>
 </body>

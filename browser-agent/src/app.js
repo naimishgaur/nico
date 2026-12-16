@@ -1,10 +1,10 @@
 import { BrowserVFS, AgentMemoryStore, AgentTodoStore, BrowserToolbox, TOOL_DEFINITIONS, STARTER_FILES } from "./tools.js";
 import { BrowserLLMRuntime, WEBLLM_MODELS, TRANSFORMERS_MODELS, CLOUD_PRESETS, probeWebGPU } from "./llm.js";
-import { AgentRegistry, sanitizeAgentConfig, encodeAgentToHash, decodeAgentFromHash, runAgentLoop } from "./agent.js";
+import { AgentRegistry, sanitizeAgentConfig, encodeAgentToHash, decodeAgentFromHash, runAgentLoop, parseAssistantOutput } from "./agent.js";
 
 const $ = (id) => document.getElementById(id);
 const els = {};
-["gpuBadge","tokRateBadge","backendSelect","webllmControls","webllmModelSelect","transformersControls","tfModelSelect","cloudControls","cloudPresetSelect","cloudBaseUrlInput","cloudModelInput","cloudKeyInput","loadModelBtn","clearCacheBtn","progressWrap","progressFill","progressCaption","engineStatusDot","engineStatusText","agentList","newAgentBtn","activeAgentIcon","activeAgentName","activeAgentRole","editAgentBtn","shareAgentBtn","resetChatBtn","timeline","promptInput","sendBtn","stopBtn","loopStepLabel","enabledToolsCount","previewFileSelect","refreshPreviewBtn","popoutPreviewBtn","previewFrame","vfsFileList","vfsEditor","newFileBtn","saveFileBtn","previewCurrentFileBtn","downloadFileBtn","deleteFileBtn","resetVfsBtn","todoListContainer","clearTodosBtn","memKeyInput","memValInput","addMemBtn","memoryListContainer","clearMemBtn","manualToolSelect","manualToolArgs","runManualToolBtn","manualToolOutput","workerConsoleLog","clearConsoleBtn","agentModal","modalHeading","closeModalBtn","agentNameInput","agentRoleInput","agentIconInput","agentStepsInput","agentTempInput","agentPromptInput","agentMissionsInput","agentToolsGrid","deleteAgentBtn","exportAgentJsonBtn","saveAgentBtn","toast"].forEach((id) => { els[id] = $(id); });
+["gpuBadge","tokRateBadge","backendSelect","webllmControls","webllmModelSelect","transformersControls","tfModelSelect","cloudControls","cloudPresetSelect","cloudBaseUrlInput","cloudModelInput","cloudKeyInput","loadModelBtn","clearCacheBtn","progressWrap","progressFill","progressCaption","engineStatusDot","engineStatusText","agentList","newAgentBtn","activeAgentIcon","activeAgentName","editAgentBtn","shareAgentBtn","resetChatBtn","timeline","promptInput","sendBtn","stopBtn","loopStepLabel","enabledToolsCount","previewFileSelect","refreshPreviewBtn","popoutPreviewBtn","previewFrame","vfsFileList","vfsEditor","newFileBtn","saveFileBtn","previewCurrentFileBtn","downloadFileBtn","deleteFileBtn","resetVfsBtn","todoListContainer","clearTodosBtn","memKeyInput","memValInput","addMemBtn","memoryListContainer","clearMemBtn","manualToolSelect","manualToolArgs","runManualToolBtn","manualToolOutput","workerConsoleLog","clearConsoleBtn","agentModal","modalHeading","closeModalBtn","agentNameInput","agentRoleInput","agentIconInput","agentStepsInput","agentTempInput","agentPromptInput","agentMissionsInput","agentToolsGrid","deleteAgentBtn","exportAgentJsonBtn","saveAgentBtn","toast","sidebar","sideCollapseBtn","sideExpandBtn","newChatBtn","chatList","topModelSelect","canvasToggleBtn","canvasCloseBtn"].forEach((id) => { els[id] = $(id); });
 
 let toastTimer = null;
 function toast(msg) {
@@ -37,9 +37,23 @@ const registry = new AgentRegistry();
 let activeAgentId = registry.listAll()[0]?.id || "app-forge";
 let activeAgent = registry.getById(activeAgentId);
 let conversationHistory = [];
+let currentConvoId = null;
 let abortController = null;
 let selectedVfsPath = null;
 let currentPreviewPath = null;
+
+const CONVO_KEY = "browser_agent_conversations_v1";
+function loadConvos() {
+  try {
+    const raw = localStorage.getItem(CONVO_KEY);
+    if (raw) { const p = JSON.parse(raw); if (Array.isArray(p)) return p; }
+  } catch { /* ignore */ }
+  return [];
+}
+function saveConvos(convos) {
+  try { localStorage.setItem(CONVO_KEY, JSON.stringify(convos.slice(0, 50))); } catch { /* ignore */ }
+}
+let conversations = loadConvos();
 
 const vfs = new BrowserVFS(() => { renderVfsList(); refreshPreviewOptions(); });
 const memory = new AgentMemoryStore(() => renderMemoryList());
@@ -63,6 +77,43 @@ const llm = new BrowserLLMRuntime({
   },
 });
 
+// ---------- Unified top model picker ----------
+function topPickerOptions() {
+  const opts = [];
+  for (const m of WEBLLM_MODELS) opts.push({ value: `webllm::${m.id}`, label: `${m.label} · WebGPU` });
+  for (const m of TRANSFORMERS_MODELS) opts.push({ value: `transformers::${m.id}`, label: `${m.label} · CPU` });
+  for (const [k, p] of Object.entries(CLOUD_PRESETS)) opts.push({ value: `cloud::${k}`, label: `${p.label} · API` });
+  return opts;
+}
+function buildTopPicker() {
+  els.topModelSelect.innerHTML = topPickerOptions().map((o) => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join("");
+  syncTopPicker();
+}
+function syncTopPicker() {
+  const s = llm.settings;
+  const val = s.backend === "cloud" ? `cloud::${s.cloudPreset}` : `${s.backend}::${s.backend === "webllm" ? s.webllmModel : s.transformersModel}`;
+  if ([...els.topModelSelect.options].some((o) => o.value === val)) els.topModelSelect.value = val;
+}
+els.topModelSelect.addEventListener("change", () => {
+  const [backend, rest] = String(els.topModelSelect.value).split("::");
+  if (backend === "cloud") {
+    const preset = CLOUD_PRESETS[rest] ? rest : "openrouter";
+    const p = CLOUD_PRESETS[preset];
+    llm.saveSettings({ backend: "cloud", cloudPreset: preset, cloudBaseUrl: p.baseUrl, cloudModel: p.defaultModel, cloudProtocol: p.protocol });
+    els.cloudPresetSelect.value = preset;
+    els.cloudBaseUrlInput.value = p.baseUrl;
+    els.cloudModelInput.value = p.defaultModel;
+  } else if (backend === "webllm") {
+    llm.saveSettings({ backend, webllmModel: rest });
+    els.webllmModelSelect.value = rest;
+  } else {
+    llm.saveSettings({ backend, transformersModel: rest });
+    els.tfModelSelect.value = rest;
+  }
+  els.backendSelect.value = backend;
+  syncBackendVisibility();
+});
+
 // ---------- Engine panel ----------
 function fillEngineSelects() {
   els.webllmModelSelect.innerHTML = WEBLLM_MODELS.map((m) => `<option value="${m.id}">${escapeHtml(m.label)} · ${escapeHtml(m.size)}</option>`).join("");
@@ -77,16 +128,15 @@ function fillEngineSelects() {
   els.cloudModelInput.value = s.cloudModel;
   els.cloudKeyInput.value = s.cloudApiKey || "";
   syncBackendVisibility();
+  syncTopPicker();
 }
-
 function syncBackendVisibility() {
   const b = els.backendSelect.value;
   els.webllmControls.style.display = b === "webllm" ? "" : "none";
   els.transformersControls.style.display = b === "transformers" ? "" : "none";
   els.cloudControls.style.display = b === "cloud" ? "" : "none";
-  els.loadModelBtn.textContent = b === "cloud" ? "Save Endpoint" : "Load Engine";
+  els.loadModelBtn.textContent = b === "cloud" ? "Save" : "Load";
 }
-
 function persistEngineFromUI() {
   const preset = CLOUD_PRESETS[els.cloudPresetSelect.value];
   const patch = {
@@ -99,9 +149,10 @@ function persistEngineFromUI() {
     cloudProtocol: preset.protocol,
     cloudApiKey: els.cloudKeyInput.value.trim(),
   };
-  return llm.saveSettings(patch);
+  const out = llm.saveSettings(patch);
+  syncTopPicker();
+  return out;
 }
-
 els.backendSelect.addEventListener("change", () => { persistEngineFromUI(); syncBackendVisibility(); });
 [els.webllmModelSelect, els.tfModelSelect].forEach((el) => el.addEventListener("change", persistEngineFromUI));
 [els.cloudPresetSelect].forEach((el) => el.addEventListener("change", () => {
@@ -111,13 +162,12 @@ els.backendSelect.addEventListener("change", () => { persistEngineFromUI(); sync
   persistEngineFromUI();
 }));
 [els.cloudBaseUrlInput, els.cloudModelInput, els.cloudKeyInput].forEach((el) => el.addEventListener("change", persistEngineFromUI));
-
 els.loadModelBtn.addEventListener("click", async () => {
   persistEngineFromUI();
   els.loadModelBtn.disabled = true;
   try {
     await llm.loadActiveModel();
-    toast(`Engine ready: ${llm.getActiveModelLabel()}`);
+    toast(`Ready: ${llm.getActiveModelLabel()}`);
     els.progressWrap.classList.remove("visible");
   } catch (err) {
     llm.onStatus({ state: "error", label: String(err?.message || err).slice(0, 140) });
@@ -126,67 +176,151 @@ els.loadModelBtn.addEventListener("click", async () => {
     els.loadModelBtn.disabled = false;
   }
 });
-
 els.clearCacheBtn.addEventListener("click", async () => {
   const cleared = await llm.clearBrowserModelCache(llm.settings.backend === "webllm" ? llm.settings.webllmModel : null);
   toast(cleared.length ? `Purged ${cleared.length} cached item(s)` : "Browser model cache purged");
 });
 
-// ---------- Agent registry UI ----------
+// ---------- Sidebar: agents + chats ----------
 function renderAgentList() {
   const all = registry.listAll();
   els.agentList.innerHTML = "";
   for (const a of all) {
     const div = document.createElement("div");
     div.className = "agent-item" + (a.id === activeAgentId ? " active" : "");
-    div.innerHTML = `<div class="agent-icon">${escapeHtml(a.icon || "🤖")}</div><div class="agent-meta"><div class="agent-name">${escapeHtml(a.name)}${a.isShared ? " · shared" : ""}</div><div class="agent-role">${escapeHtml(a.role)} · ${a.tools.length} tools</div></div>`;
+    div.innerHTML = `<div class="agent-icon">${escapeHtml(a.icon || "🤖")}</div><div class="agent-meta"><div class="agent-name">${escapeHtml(a.name)}</div><div class="agent-role">${escapeHtml(a.role)}</div></div>`;
     div.addEventListener("click", () => selectAgent(a.id));
     els.agentList.appendChild(div);
   }
 }
-
 function selectAgent(id) {
   activeAgentId = id;
   activeAgent = registry.getById(id);
-  conversationHistory = [];
+  startNewChat();
   els.activeAgentIcon.textContent = activeAgent.icon || "🤖";
   els.activeAgentName.textContent = activeAgent.name;
-  els.activeAgentRole.textContent = activeAgent.role;
-  els.enabledToolsCount.textContent = `${activeAgent.tools.length} browser tools active`;
+  els.enabledToolsCount.textContent = `${activeAgent.tools.length} tools`;
   renderAgentList();
-  renderEmptyHero();
 }
+function renderChatList() {
+  els.chatList.innerHTML = conversations.length ? "" : `<div style="padding: 4px 8px; font-size: 12.5px; color: var(--muted);">No chats yet</div>`;
+  for (const c of conversations) {
+    const div = document.createElement("div");
+    div.className = "chat-item" + (c.id === currentConvoId ? " active" : "");
+    div.innerHTML = `<span class="title">${escapeHtml(c.title)}</span><button class="del" title="Delete chat">✕</button>`;
+    div.querySelector("span.title").addEventListener("click", () => loadConversation(c.id));
+    div.querySelector(".del").addEventListener("click", (e) => {
+      e.stopPropagation();
+      conversations = conversations.filter((x) => x.id !== c.id);
+      saveConvos(conversations);
+      if (currentConvoId === c.id) startNewChat();
+      else renderChatList();
+    });
+    els.chatList.appendChild(div);
+  }
+}
+function persistConversation() {
+  if (!conversationHistory.length) return;
+  const firstUser = conversationHistory.find((m) => m.role === "user");
+  const title = (firstUser?.content || "Untitled chat").split("\n")[0].slice(0, 42);
+  if (currentConvoId) {
+    const existing = conversations.find((c) => c.id === currentConvoId);
+    if (existing) {
+      existing.history = conversationHistory;
+      existing.title = title;
+      existing.updatedAt = Date.now();
+    }
+  } else {
+    currentConvoId = `chat-${Date.now().toString(36)}`;
+    conversations.unshift({ id: currentConvoId, title, agentId: activeAgentId, history: conversationHistory, updatedAt: Date.now() });
+  }
+  saveConvos(conversations);
+  renderChatList();
+}
+function loadConversation(id) {
+  const c = conversations.find((x) => x.id === id);
+  if (!c) return;
+  const agent = registry.getById(c.agentId);
+  activeAgentId = agent.id;
+  activeAgent = agent;
+  currentConvoId = c.id;
+  conversationHistory = c.history || [];
+  els.activeAgentIcon.textContent = activeAgent.icon || "🤖";
+  els.activeAgentName.textContent = activeAgent.name;
+  els.enabledToolsCount.textContent = `${activeAgent.tools.length} tools`;
+  renderAgentList();
+  renderChatList();
+  replayHistory();
+}
+function replayHistory() {
+  els.timeline.innerHTML = "";
+  for (const m of conversationHistory) {
+    if (m.role === "user" && !m.content.startsWith("<tool_result")) {
+      appendUserMessage(m.content);
+    } else if (m.role === "assistant") {
+      const parsed = parseAssistantOutput(m.content, activeAgent.tools);
+      if (parsed.visibleText || parsed.thought) {
+        startAssistantCard(0, 0, true);
+        finalizeAssistantCard({ thought: parsed.thought, visibleText: parsed.visibleText, stats: null });
+      }
+    }
+  }
+  if (!conversationHistory.length) renderGreeting();
+}
+function startNewChat() {
+  currentConvoId = null;
+  conversationHistory = [];
+  els.loopStepLabel.textContent = "Idle";
+  renderChatList();
+  renderGreeting();
+}
+els.newChatBtn.addEventListener("click", startNewChat);
 
-function renderEmptyHero() {
+// ---------- Thread rendering ----------
+function getThread() {
+  let thread = els.timeline.querySelector(".thread");
+  if (!thread) {
+    els.timeline.innerHTML = "";
+    thread = document.createElement("div");
+    thread.className = "thread";
+    els.timeline.appendChild(thread);
+  }
+  return thread;
+}
+function renderGreeting() {
   els.timeline.innerHTML = "";
   const hero = document.createElement("div");
-  hero.className = "empty-hero";
-  const missions = (activeAgent.missions || []).map((m) => `<button class="mission-chip" data-mission="${escapeHtml(m)}">▶ ${escapeHtml(m)}</button>`).join("");
-  hero.innerHTML = `<h3>${escapeHtml(activeAgent.icon)} ${escapeHtml(activeAgent.name)} — hosted in your browser</h3><p>${escapeHtml(activeAgent.role)} · Engine: ${escapeHtml(llm.getActiveModelLabel())}. Pick a mission or type your own goal below.</p><div class="mission-chips">${missions}</div>`;
+  hero.className = "greeting";
+  const missions = (activeAgent.missions || []).map((m) => {
+    const [head, ...rest] = m.split(/[`\n]/);
+    return `<button class="suggestion-card" data-mission="${escapeHtml(m)}">${escapeHtml(head)}<small>${escapeHtml(rest.join(" ").replace(/`/g, "").slice(0, 80))}</small></button>`;
+  }).join("");
+  hero.innerHTML = `<h1>What can ${escapeHtml(activeAgent.name)} do for you?</h1><p>${escapeHtml(activeAgent.role)} · running 100% in this browser · ${escapeHtml(llm.getActiveModelLabel())}</p><div class="suggestion-grid">${missions}</div>`;
   els.timeline.appendChild(hero);
   hero.querySelectorAll("[data-mission]").forEach((btn) => {
     btn.addEventListener("click", () => { els.promptInput.value = btn.dataset.mission; void runUserGoal(); });
   });
 }
-
-// ---------- Timeline rendering ----------
-let currentAssistantCard = null; // { bodyEl, thoughtDetails, thoughtBody, statusEl, step }
-
 function appendUserMessage(text) {
+  const thread = getThread();
+  const empty = els.timeline.querySelector(".greeting");
+  if (empty) empty.remove();
   const div = document.createElement("div");
   div.className = "msg-user";
   div.textContent = text;
-  els.timeline.appendChild(div);
+  thread.appendChild(div);
   els.timeline.scrollTop = els.timeline.scrollHeight;
 }
 
-function startAssistantCard(step, maxSteps) {
+let currentAssistantCard = null;
+function startAssistantCard(step, maxSteps, isReplay = false) {
+  const thread = getThread();
   const card = document.createElement("div");
   card.className = "msg-assistant";
-  card.innerHTML = `<div class="msg-header"><span>${escapeHtml(activeAgent.icon)} ${escapeHtml(activeAgent.name)} · step ${step}/${maxSteps}</span><span class="turn-stats"></span></div>
-    <details class="thought-box" style="display:none;"><summary>reasoning trace</summary><div class="thought-body"></div></details>
+  card.innerHTML = `<div class="msg-header"><span>${escapeHtml(activeAgent.icon)} ${escapeHtml(activeAgent.name)}${step ? ` · step ${step}/${maxSteps}` : ""}</span><span class="turn-stats"></span></div>
+    <details class="thought-box" style="display:none;"><summary>Reasoning</summary><div class="thought-body"></div></details>
     <div class="md-body"></div>`;
-  els.timeline.appendChild(card);
+  thread.appendChild(card);
   els.timeline.scrollTop = els.timeline.scrollHeight;
   currentAssistantCard = {
     el: card,
@@ -196,7 +330,6 @@ function startAssistantCard(step, maxSteps) {
     statsEl: card.querySelector(".turn-stats"),
   };
 }
-
 function streamAssistantText(thought, visibleText, pendingToolCall) {
   if (!currentAssistantCard) return;
   if (thought) {
@@ -207,7 +340,6 @@ function streamAssistantText(thought, visibleText, pendingToolCall) {
   currentAssistantCard.bodyEl.innerHTML = renderMarkdownLite(visibleText + suffix || "…");
   els.timeline.scrollTop = els.timeline.scrollHeight;
 }
-
 function finalizeAssistantCard({ thought, visibleText, stats }) {
   if (!currentAssistantCard) return;
   if (thought) {
@@ -216,26 +348,25 @@ function finalizeAssistantCard({ thought, visibleText, stats }) {
   } else currentAssistantCard.thoughtBox.style.display = "none";
   currentAssistantCard.bodyEl.innerHTML = renderMarkdownLite(visibleText || "(no text — tool-only turn)");
   if (stats?.tokPerSec) {
-    currentAssistantCard.statsEl.textContent = `${stats.tokPerSec} tok/s · ${stats.elapsedMs}ms`;
+    currentAssistantCard.statsEl.textContent = `${stats.tokPerSec} tok/s`;
     els.tokRateBadge.textContent = `${stats.tokPerSec} tok/s`;
   }
   currentAssistantCard = null;
   els.timeline.scrollTop = els.timeline.scrollHeight;
 }
-
 function renderToolCard(step, toolCall) {
+  const thread = getThread();
   const id = `tool-${step}-${toolCall.id}`;
   const div = document.createElement("div");
   div.className = "tool-card";
   div.id = id;
   div.innerHTML = `<div class="tool-card-top"><span class="tool-badge">🛠 ${escapeHtml(toolCall.name)}</span><span class="tool-status running">running…</span></div>
-    <details open><summary>arguments</summary><pre class="tool-pre">${escapeHtml(JSON.stringify(toolCall.arguments, null, 2))}</pre></details>
+    <details><summary>arguments</summary><pre class="tool-pre">${escapeHtml(JSON.stringify(toolCall.arguments, null, 2))}</pre></details>
     <details class="result-details"><summary>result</summary><pre class="tool-pre result-pre">…</pre></details>`;
-  els.timeline.appendChild(div);
+  thread.appendChild(div);
   els.timeline.scrollTop = els.timeline.scrollHeight;
   return id;
 }
-
 function updateToolCard(id, output, isError, durationMs) {
   const div = document.getElementById(id);
   if (!div) return;
@@ -252,15 +383,16 @@ function updateToolCard(id, output, isError, durationMs) {
 async function runUserGoal() {
   const prompt = els.promptInput.value.trim();
   if (!prompt) return;
-  if (abortController) { toast("Agent already running — Stop it first"); return; }
+  if (abortController) { toast("Agent already running — stop it first"); return; }
   persistEngineFromUI();
   abortController = new AbortController();
   els.sendBtn.style.display = "none";
   els.stopBtn.style.display = "";
   els.promptInput.value = "";
-  els.loopStepLabel.textContent = "Running…";
+  autosizeComposer();
+  els.loopStepLabel.textContent = "Working…";
   appendUserMessage(prompt);
-  if (els.timeline.querySelector(".empty-hero")) els.timeline.querySelector(".empty-hero").remove();
+  persistConversation();
 
   const toolCardIds = new Map();
   try {
@@ -272,23 +404,23 @@ async function runUserGoal() {
       signal: abortController.signal,
       callbacks: {
         onStepStart: ({ step, maxSteps }) => {
-          els.loopStepLabel.textContent = `Step ${step}/${maxSteps} · ${activeAgent.name}`;
+          els.loopStepLabel.textContent = `Step ${step}/${maxSteps}`;
           startAssistantCard(step, maxSteps);
         },
         onAssistantStream: ({ thought, visibleText, pendingToolCall }) => streamAssistantText(thought, visibleText, pendingToolCall),
-        onAssistantDone: (info) => finalizeAssistantCard(info),
-        onToolStart: ({ toolCall }) => {
-          toolCardIds.set(toolCall.id, renderToolCard(0, toolCall));
-        },
+        onAssistantDone: (info) => { finalizeAssistantCard(info); persistConversation(); },
+        onToolStart: ({ toolCall }) => { toolCardIds.set(toolCall.id, renderToolCard(0, toolCall)); },
         onToolEnd: ({ toolCall, output, isError, durationMs }) => {
           updateToolCard(toolCardIds.get(toolCall.id), output, isError, durationMs);
+          persistConversation();
         },
       },
     });
     els.loopStepLabel.textContent = result.completed ? `Done in ${result.steps} step(s)` : `Stopped after ${result.steps} step(s)`;
+    persistConversation();
   } catch (err) {
     if (abortController?.signal.aborted) {
-      els.loopStepLabel.textContent = "Stopped by user";
+      els.loopStepLabel.textContent = "Stopped";
     } else {
       els.loopStepLabel.textContent = "Error";
       appendUserMessage(`⚠️ Agent error: ${err?.message || err}`);
@@ -300,7 +432,6 @@ async function runUserGoal() {
     els.stopBtn.style.display = "none";
   }
 }
-
 els.sendBtn.addEventListener("click", runUserGoal);
 els.promptInput.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void runUserGoal(); }
@@ -311,10 +442,31 @@ els.stopBtn.addEventListener("click", () => {
 });
 els.resetChatBtn.addEventListener("click", () => {
   conversationHistory = [];
-  renderEmptyHero();
-  els.loopStepLabel.textContent = "Idle · 0 steps";
-  toast("Run history cleared");
+  currentConvoId = null;
+  renderChatList();
+  renderGreeting();
+  els.loopStepLabel.textContent = "Idle";
+  toast("Chat cleared");
 });
+function autosizeComposer() {
+  els.promptInput.style.height = "auto";
+  els.promptInput.style.height = Math.min(els.promptInput.scrollHeight, 180) + "px";
+}
+els.promptInput.addEventListener("input", autosizeComposer);
+
+// ---------- Sidebar / canvas toggles ----------
+els.sideCollapseBtn.addEventListener("click", () => {
+  els.sidebar.classList.add("hidden");
+  els.sideExpandBtn.style.display = "";
+});
+els.sideExpandBtn.addEventListener("click", () => {
+  els.sidebar.classList.remove("hidden");
+  els.sideExpandBtn.style.display = "none";
+});
+function openCanvas() { document.body.classList.add("canvas-open"); }
+function closeCanvas() { document.body.classList.remove("canvas-open"); }
+els.canvasToggleBtn.addEventListener("click", () => document.body.classList.toggle("canvas-open"));
+els.canvasCloseBtn.addEventListener("click", closeCanvas);
 
 // ---------- Preview pane ----------
 function renderPreview(path, html, title) {
@@ -322,9 +474,9 @@ function renderPreview(path, html, title) {
   els.previewFrame.srcdoc = html;
   refreshPreviewOptions();
   if (title) toast(`Preview: ${title}`);
+  openCanvas();
   switchTab("preview");
 }
-
 function refreshPreviewOptions() {
   const files = vfs.list().filter((f) => /\.(html|svg)$/i.test(f.path));
   els.previewFileSelect.innerHTML = files.length
@@ -333,7 +485,6 @@ function refreshPreviewOptions() {
   if (currentPreviewPath && files.some((f) => f.path === currentPreviewPath)) els.previewFileSelect.value = currentPreviewPath;
   else if (files.length) els.previewFileSelect.value = files[0].path;
 }
-
 els.previewFileSelect.addEventListener("change", () => {
   const p = els.previewFileSelect.value;
   if (p && vfs.exists(p)) renderPreview(p, vfs.read(p), p);
@@ -354,9 +505,7 @@ els.popoutPreviewBtn.addEventListener("click", () => {
 function renderVfsList() {
   const files = vfs.list();
   els.vfsFileList.innerHTML = "";
-  if (!selectedVfsPath || !vfs.exists(selectedVfsPath)) {
-    selectedVfsPath = files[0]?.path || null;
-  }
+  if (!selectedVfsPath || !vfs.exists(selectedVfsPath)) selectedVfsPath = files[0]?.path || null;
   for (const f of files) {
     const row = document.createElement("div");
     row.className = "vfs-row" + (f.path === selectedVfsPath ? " active" : "");
@@ -366,7 +515,6 @@ function renderVfsList() {
   }
   els.vfsEditor.value = selectedVfsPath && vfs.exists(selectedVfsPath) ? vfs.read(selectedVfsPath) : "";
 }
-
 els.newFileBtn.addEventListener("click", () => {
   const name = prompt("New VFS file path (e.g. notes.md, app.html):", "notes.md");
   if (!name) return;
@@ -408,10 +556,10 @@ els.resetVfsBtn.addEventListener("click", () => {
   renderPreview("welcome.html", vfs.read("welcome.html"), "welcome.html");
 });
 
-// ---------- Tasks & memory ----------
+// ---------- Activity: tasks, memory, console ----------
 function renderTodoList() {
   const items = todos.items;
-  els.todoListContainer.innerHTML = items.length ? "" : `<p style="color: var(--muted); font-size: 12px;">No tasks yet — agents update this via <code>todo_update</code>.</p>`;
+  els.todoListContainer.innerHTML = items.length ? "" : `<p style="color: var(--muted); font-size: 12.5px;">No tasks yet.</p>`;
   const icons = { pending: "○", in_progress: "◐", done: "●" };
   for (const t of items) {
     const div = document.createElement("div");
@@ -421,10 +569,9 @@ function renderTodoList() {
   }
 }
 els.clearTodosBtn.addEventListener("click", () => { todos.clear(); });
-
 function renderMemoryList() {
   const entries = memory.list();
-  els.memoryListContainer.innerHTML = entries.length ? "" : `<p style="color: var(--muted); font-size: 12px;">No memories stored — agents persist notes via <code>memory_store</code>.</p>`;
+  els.memoryListContainer.innerHTML = entries.length ? "" : `<p style="color: var(--muted); font-size: 12.5px;">No memories stored.</p>`;
   for (const e of entries) {
     const div = document.createElement("div");
     div.className = "mem-row";
@@ -440,13 +587,19 @@ els.addMemBtn.addEventListener("click", () => {
   els.memKeyInput.value = ""; els.memValInput.value = "";
 });
 els.clearMemBtn.addEventListener("click", () => memory.clear());
+function appendWorkerConsole(logs) {
+  if (els.workerConsoleLog.textContent.startsWith("(Worker console idle)")) els.workerConsoleLog.textContent = "";
+  for (const l of logs) els.workerConsoleLog.textContent += `[${l.level}] ${l.text}\n`;
+  els.workerConsoleLog.scrollTop = els.workerConsoleLog.scrollHeight;
+}
+els.clearConsoleBtn.addEventListener("click", () => { els.workerConsoleLog.textContent = "(Worker console idle)"; });
 
 // ---------- Tabs ----------
 function switchTab(name) {
   document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
   document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${name}`));
 }
-document.querySelectorAll(".tab-btn").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+document.querySelectorAll(".tab-btn").forEach((b) => b.addEventListener("click", () => { switchTab(b.dataset.tab); openCanvas(); }));
 
 // ---------- Manual tool tester ----------
 function fillManualTools() {
@@ -462,7 +615,6 @@ function syncManualArgsPlaceholder() {
   if (!els.manualToolArgs.value) els.manualToolArgs.value = JSON.stringify(example, null, 2);
 }
 els.manualToolSelect.addEventListener("change", () => { els.manualToolArgs.value = ""; syncManualArgsPlaceholder(); });
-
 els.runManualToolBtn.addEventListener("click", async () => {
   let args = {};
   try { args = els.manualToolArgs.value.trim() ? JSON.parse(els.manualToolArgs.value) : {}; }
@@ -477,20 +629,11 @@ els.runManualToolBtn.addEventListener("click", async () => {
   }
 });
 
-function appendWorkerConsole(logs) {
-  if (els.workerConsoleLog.textContent.startsWith("(Worker console idle)")) els.workerConsoleLog.textContent = "";
-  for (const l of logs) {
-    els.workerConsoleLog.textContent += `[${l.level}] ${l.text}\n`;
-  }
-  els.workerConsoleLog.scrollTop = els.workerConsoleLog.scrollHeight;
-}
-els.clearConsoleBtn.addEventListener("click", () => { els.workerConsoleLog.textContent = "(Worker console idle)"; });
-
 // ---------- Agent modal ----------
 let editingAgentId = null;
 function openAgentModal(agent = null) {
   editingAgentId = agent?.id || null;
-  els.modalHeading.textContent = agent ? `Configure — ${agent.name}` : "Host a New Agent";
+  els.modalHeading.textContent = agent ? `Configure — ${agent.name}` : "Build an agent";
   els.agentNameInput.value = agent?.name || "";
   els.agentRoleInput.value = agent?.role || "";
   els.agentIconInput.value = agent?.icon || "🤖";
@@ -526,7 +669,7 @@ els.saveAgentBtn.addEventListener("click", () => {
   const saved = registry.upsert(sanitizeAgentConfig({
     id: editingAgentId || `agent-${Date.now().toString(36)}`,
     name: els.agentNameInput.value || "Custom Agent",
-    role: els.agentRoleInput.value || "Hosted Browser Agent",
+    role: els.agentRoleInput.value || "Hosted browser agent",
     icon: els.agentIconInput.value || "🤖",
     temperature: parseFloat(els.agentTempInput.value) || 0.3,
     maxSteps: parseInt(els.agentStepsInput.value, 10) || 6,
@@ -536,7 +679,7 @@ els.saveAgentBtn.addEventListener("click", () => {
   }));
   els.agentModal.classList.remove("open");
   selectAgent(saved.id);
-  toast(`Hosting ${saved.name} in this browser`);
+  toast(`Saved ${saved.name}`);
 });
 els.exportAgentJsonBtn.addEventListener("click", async () => {
   const blob = new Blob([JSON.stringify(activeAgent, null, 2)], { type: "application/json" });
@@ -547,14 +690,14 @@ els.exportAgentJsonBtn.addEventListener("click", async () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 });
 
-// ---------- Share / host via URL ----------
+// ---------- Share ----------
 els.shareAgentBtn.addEventListener("click", async () => {
   const include = confirm("Include current VFS files in the shared URL? (OK = yes, Cancel = agent only)");
   const files = include ? vfs.snapshotPlain() : null;
   const hash = encodeAgentToHash(activeAgent, files);
   const url = `${location.origin}${location.pathname}${hash}`;
   try { await navigator.clipboard.writeText(url); toast("Shareable agent URL copied"); }
-  catch { prompt("Copy your hosted agent URL:", url); }
+  catch { prompt("Copy your agent URL:", url); }
   history.replaceState(null, "", hash);
 });
 
@@ -569,14 +712,19 @@ async function init() {
   }
   activeAgent = registry.getById(activeAgentId);
   fillEngineSelects();
+  buildTopPicker();
   fillManualTools();
   renderAgentList();
-  selectAgent(activeAgentId);
+  renderChatList();
+  els.activeAgentIcon.textContent = activeAgent.icon || "🤖";
+  els.activeAgentName.textContent = activeAgent.name;
+  els.enabledToolsCount.textContent = `${activeAgent.tools.length} tools`;
+  renderGreeting();
   renderVfsList();
   refreshPreviewOptions();
   renderTodoList();
   renderMemoryList();
-
+  autosizeComposer();
   try {
     const gpu = await probeWebGPU();
     els.gpuBadge.textContent = gpu.supported ? `WebGPU ✓ ${gpu.hasF16 ? "f16" : "f32"}` : "No WebGPU";
@@ -585,15 +733,16 @@ async function init() {
       llm.saveSettings({ backend: "transformers" });
       els.backendSelect.value = "transformers";
       syncBackendVisibility();
+      syncTopPicker();
     }
   } catch {
     els.gpuBadge.textContent = "GPU probe failed";
   }
-
   if (vfs.exists("welcome.html")) {
-    renderPreview("welcome.html", vfs.read("welcome.html"), "welcome.html");
+    currentPreviewPath = "welcome.html";
+    els.previewFrame.srcdoc = vfs.read("welcome.html");
+    refreshPreviewOptions();
   }
-  switchTab("preview");
 }
 
 void init();
