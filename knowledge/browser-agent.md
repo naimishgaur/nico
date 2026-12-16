@@ -3,6 +3,7 @@
 Updated: 2026-12-16
 
 - **Project:** `browser-agent/` — static, zero-backend website hosting autonomous LLM agents fully in the browser.
+- **Live:** https://naimishgaur.github.io/nico/browser-agent/ (GitHub Pages, main branch; repo made public 2026-12-16).
 - **Run:** serve over HTTP (`python3 -m http.server` in `browser-agent/`), open `index.html`. `file://` won't work (module workers).
 - **Engines:** WebLLM 0.2.89 (WebGPU; default Qwen3-0.6B-q4f16), Transformers.js 3.8.1 (WASM; SmolLM2/Qwen2.5 ONNX), direct cloud/local OpenAI-compatible + Anthropic endpoints (keys in `localStorage` only).
 - **Agents:** user-created only, no presets (first run = "Build your first agent" onboarding + Starter template); persisted in `localStorage`; shareable via `#agent=` URL hash with optional VFS snapshot.
