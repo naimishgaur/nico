@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://naimishgaur.github.io/nico/browser-agent/sitemap.xml
