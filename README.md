@@ -41,6 +41,16 @@ What to do instead:
 
 The 135M Starter model is fine for plain chat; it just can't run tool-using agents.
 
+## Custom domain: vervox.io (pending)
+
+Planned home is **vervox.io** instead of the `github.io` URL. RDAP showed it unregistered on 2026-12-16, but only the owner can buy it (registrar account + payment). Once bought:
+
+1. In the registrar's DNS, add four `A` records for `@` → `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`, plus a `CNAME` for `www` → `naimishgaur.github.io`.
+2. Add a `CNAME` file at the repo root containing `vervox.io`, enable **Enforce HTTPS** in Pages settings.
+3. Update canonical/sitemap/IndexNow URLs from `naimishgaur.github.io/nico/browser-agent/` to `https://vervox.io/` in `browser-agent/index.html`, `robots.txt`, and `sitemap.xml`.
+
+Until DNS points here, do not add the CNAME file — Pages would redirect the working `github.io` URL to a domain that resolves nowhere.
+
 ## Layout
 
 - `browser-agent/index.html` — ChatGPT-style shell: slim sidebar, centered thread, slide-in canvas
