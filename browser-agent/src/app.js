@@ -4,7 +4,7 @@ import { AgentRegistry, sanitizeAgentConfig, encodeAgentToHash, decodeAgentFromH
 
 const $ = (id) => document.getElementById(id);
 const els = {};
-["gpuBadge","tokRateBadge","backendSelect","webllmControls","webllmModelSelect","transformersControls","tfModelSelect","cloudControls","cloudPresetSelect","cloudBaseUrlInput","cloudModelInput","cloudKeyInput","loadModelBtn","clearCacheBtn","progressWrap","progressFill","progressCaption","engineStatusDot","engineStatusText","agentList","newAgentBtn","activeAgentIcon","activeAgentName","editAgentBtn","shareAgentBtn","resetChatBtn","timeline","promptInput","sendBtn","stopBtn","loopStepLabel","enabledToolsCount","previewFileSelect","refreshPreviewBtn","popoutPreviewBtn","previewFrame","vfsFileList","vfsEditor","newFileBtn","saveFileBtn","previewCurrentFileBtn","downloadFileBtn","deleteFileBtn","resetVfsBtn","todoListContainer","clearTodosBtn","memKeyInput","memValInput","addMemBtn","memoryListContainer","clearMemBtn","manualToolSelect","manualToolArgs","runManualToolBtn","manualToolOutput","workerConsoleLog","clearConsoleBtn","agentModal","modalHeading","closeModalBtn","agentNameInput","agentRoleInput","agentIconInput","agentStepsInput","agentTempInput","agentPromptInput","agentMissionsInput","agentToolsGrid","deleteAgentBtn","exportAgentJsonBtn","saveAgentBtn","toast","sidebar","sideCollapseBtn","sideExpandBtn","newChatBtn","chatList","topModelSelect","canvasToggleBtn","canvasCloseBtn"].forEach((id) => { els[id] = $(id); });
+["gpuBadge","tokRateBadge","backendSelect","webllmControls","webllmModelSelect","transformersControls","tfModelSelect","cloudControls","cloudPresetSelect","cloudBaseUrlInput","cloudModelInput","cloudKeyInput","loadModelBtn","clearCacheBtn","progressWrap","progressFill","progressCaption","engineStatusDot","engineStatusText","agentList","newAgentBtn","activeAgentIcon","activeAgentName","editAgentBtn","shareAgentBtn","resetChatBtn","timeline","promptInput","sendBtn","stopBtn","loopStepLabel","enabledToolsCount","previewFileSelect","refreshPreviewBtn","popoutPreviewBtn","previewFrame","vfsFileList","vfsEditor","newFileBtn","saveFileBtn","previewCurrentFileBtn","downloadFileBtn","deleteFileBtn","resetVfsBtn","todoListContainer","clearTodosBtn","memKeyInput","memValInput","addMemBtn","memoryListContainer","clearMemBtn","manualToolSelect","manualToolArgs","runManualToolBtn","manualToolOutput","workerConsoleLog","clearConsoleBtn","agentModal","modalHeading","closeModalBtn","agentNameInput","agentRoleInput","agentIconInput","agentStepsInput","agentTempInput","agentPromptInput","agentMissionsInput","agentToolsGrid","deleteAgentBtn","templateAgentBtn","exportAgentJsonBtn","saveAgentBtn","toast","sidebar","sideCollapseBtn","sideExpandBtn","newChatBtn","chatList","deleteChatBtn","topModelSelect","canvasToggleBtn","canvasCloseBtn"].forEach((id) => { els[id] = $(id); });
 
 let toastTimer = null;
 function toast(msg) {
@@ -34,8 +34,8 @@ function renderMarkdownLite(text) {
 
 // ---------- State ----------
 const registry = new AgentRegistry();
-let activeAgentId = registry.listAll()[0]?.id || "app-forge";
-let activeAgent = registry.getById(activeAgentId);
+let activeAgentId = registry.listAll()[0]?.id || null;
+let activeAgent = activeAgentId ? registry.getById(activeAgentId) : undefined;
 let conversationHistory = [];
 let currentConvoId = null;
 let abortController = null;
@@ -184,7 +184,7 @@ els.clearCacheBtn.addEventListener("click", async () => {
 // ---------- Sidebar: agents + chats ----------
 function renderAgentList() {
   const all = registry.listAll();
-  els.agentList.innerHTML = "";
+  els.agentList.innerHTML = all.length ? "" : `<div style="padding: 4px 8px; font-size: 12.5px; color: var(--muted);">No agents yet — build one below.</div>`;
   for (const a of all) {
     const div = document.createElement("div");
     div.className = "agent-item" + (a.id === activeAgentId ? " active" : "");
@@ -194,13 +194,42 @@ function renderAgentList() {
   }
 }
 function selectAgent(id) {
-  activeAgentId = id;
-  activeAgent = registry.getById(id);
+  activeAgentId = id || null;
+  activeAgent = id ? registry.getById(id) : undefined;
+  if (!activeAgent) {
+    renderAgentList();
+    renderChatList();
+    renderFirstRun();
+    syncComposerEnabled();
+    return;
+  }
   startNewChat();
   els.activeAgentIcon.textContent = activeAgent.icon || "🤖";
   els.activeAgentName.textContent = activeAgent.name;
   els.enabledToolsCount.textContent = `${activeAgent.tools.length} tools`;
   renderAgentList();
+  syncComposerEnabled();
+}
+function syncComposerEnabled() {
+  const ok = !!activeAgent;
+  els.promptInput.disabled = !ok;
+  els.sendBtn.disabled = !ok;
+  if (ok) els.promptInput.placeholder = "Message your browser agent… (Enter to run, Shift+Enter for newline)";
+  else els.promptInput.placeholder = "Create an agent first…";
+}
+function renderFirstRun() {
+  currentConvoId = null;
+  conversationHistory = [];
+  els.loopStepLabel.textContent = "Idle";
+  els.timeline.innerHTML = "";
+  const hero = document.createElement("div");
+  hero.className = "greeting";
+  hero.innerHTML = `<h1>Build your first agent</h1><p>Agents live entirely in this browser — name yours, give it a system prompt, and pick the tools it may use.</p><div class="suggestion-grid"><button class="suggestion-card" id="firstAgentBtn">＋ Create an agent<small>Starter template included — ready in seconds</small></button></div>`;
+  els.timeline.appendChild(hero);
+  hero.querySelector("#firstAgentBtn").addEventListener("click", () => openAgentModal(null));
+  els.activeAgentIcon.textContent = "🤖";
+  els.activeAgentName.textContent = "No agent yet";
+  els.enabledToolsCount.textContent = "";
 }
 function renderChatList() {
   els.chatList.innerHTML = conversations.length ? "" : `<div style="padding: 4px 8px; font-size: 12.5px; color: var(--muted);">No chats yet</div>`;
@@ -241,6 +270,7 @@ function loadConversation(id) {
   const c = conversations.find((x) => x.id === id);
   if (!c) return;
   const agent = registry.getById(c.agentId);
+  if (!agent) { toast("That chat's agent was deleted"); return; }
   activeAgentId = agent.id;
   activeAgent = agent;
   currentConvoId = c.id;
@@ -288,6 +318,7 @@ function getThread() {
   return thread;
 }
 function renderGreeting() {
+  if (!activeAgent) return renderFirstRun();
   els.timeline.innerHTML = "";
   const hero = document.createElement("div");
   hero.className = "greeting";
@@ -381,6 +412,7 @@ function updateToolCard(id, output, isError, durationMs) {
 
 // ---------- Run loop ----------
 async function runUserGoal() {
+  if (!activeAgent) { toast("Create an agent first"); openAgentModal(null); return; }
   const prompt = els.promptInput.value.trim();
   if (!prompt) return;
   if (abortController) { toast("Agent already running — stop it first"); return; }
@@ -440,7 +472,32 @@ els.stopBtn.addEventListener("click", () => {
   abortController?.abort();
   llm.abort();
 });
-els.resetChatBtn.addEventListener("click", () => {
+const STARTER_TEMPLATE = {
+  name: "Assistant",
+  role: "Generalist browser agent",
+  icon: "🤖",
+  temperature: 0.3,
+  maxSteps: 6,
+  tools: ["vfs_list", "vfs_read", "vfs_write", "render_preview", "js_eval", "web_fetch", "memory_store", "todo_update"],
+  systemPrompt: `You are a helpful generalist agent running entirely in the user's browser. Use your tools (file system, JS sandbox, live preview, web fetch, memory, todos) whenever action beats talking. Keep replies crisp and direct.`,
+  missions: [
+    "List the files in the workspace and summarize what's there.",
+    "Build a small interactive widget as an HTML file and preview it.",
+  ],
+};
+els.templateAgentBtn.addEventListener("click", () => {
+  document.getElementById("agentNameInput").value = STARTER_TEMPLATE.name;
+  document.getElementById("agentRoleInput").value = STARTER_TEMPLATE.role;
+  document.getElementById("agentIconInput").value = STARTER_TEMPLATE.icon;
+  document.getElementById("agentTempInput").value = STARTER_TEMPLATE.temperature;
+  document.getElementById("agentStepsInput").value = STARTER_TEMPLATE.maxSteps;
+  document.getElementById("agentPromptInput").value = STARTER_TEMPLATE.systemPrompt;
+  document.getElementById("agentMissionsInput").value = STARTER_TEMPLATE.missions.join("\n");
+  const allowed = new Set(STARTER_TEMPLATE.tools);
+  document.querySelectorAll("#agentToolsGrid input[data-tool]").forEach((c) => { c.checked = allowed.has(c.dataset.tool); });
+  toast("Starter template loaded");
+});
+els.deleteChatBtn.addEventListener("click", () => {
   conversationHistory = [];
   currentConvoId = null;
   renderChatList();
@@ -622,6 +679,7 @@ els.runManualToolBtn.addEventListener("click", async () => {
   els.manualToolOutput.style.display = "";
   els.manualToolOutput.textContent = "Running…";
   try {
+    if (!activeAgent) { els.manualToolOutput.textContent = "Create an agent first — the tester runs inside the active agent's tool allowlist."; return; }
     const out = await toolbox.execute(els.manualToolSelect.value, args, activeAgent.tools.includes(els.manualToolSelect.value) ? activeAgent.tools : null);
     els.manualToolOutput.textContent = JSON.stringify(out, null, 2).slice(0, 8000);
   } catch (err) {
@@ -660,8 +718,8 @@ els.agentModal.addEventListener("click", (e) => { if (e.target === els.agentModa
 els.deleteAgentBtn.addEventListener("click", () => {
   if (editingAgentId) registry.deleteCustom(editingAgentId);
   els.agentModal.classList.remove("open");
-  activeAgentId = registry.listAll()[0].id;
-  selectAgent(activeAgentId);
+  const remaining = registry.listAll();
+  selectAgent(remaining[0]?.id || null);
   toast("Custom agent deleted");
 });
 els.saveAgentBtn.addEventListener("click", () => {
@@ -682,6 +740,7 @@ els.saveAgentBtn.addEventListener("click", () => {
   toast(`Saved ${saved.name}`);
 });
 els.exportAgentJsonBtn.addEventListener("click", async () => {
+  if (!activeAgent) return toast("Create an agent first");
   const blob = new Blob([JSON.stringify(activeAgent, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -692,6 +751,7 @@ els.exportAgentJsonBtn.addEventListener("click", async () => {
 
 // ---------- Share ----------
 els.shareAgentBtn.addEventListener("click", async () => {
+  if (!activeAgent) return toast("Create an agent first");
   const include = confirm("Include current VFS files in the shared URL? (OK = yes, Cancel = agent only)");
   const files = include ? vfs.snapshotPlain() : null;
   const hash = encodeAgentToHash(activeAgent, files);
@@ -716,10 +776,16 @@ async function init() {
   fillManualTools();
   renderAgentList();
   renderChatList();
-  els.activeAgentIcon.textContent = activeAgent.icon || "🤖";
-  els.activeAgentName.textContent = activeAgent.name;
-  els.enabledToolsCount.textContent = `${activeAgent.tools.length} tools`;
-  renderGreeting();
+  if (!activeAgent) {
+    renderFirstRun();
+    syncComposerEnabled();
+  } else {
+    els.activeAgentIcon.textContent = activeAgent.icon || "🤖";
+    els.activeAgentName.textContent = activeAgent.name;
+    els.enabledToolsCount.textContent = `${activeAgent.tools.length} tools`;
+    renderGreeting();
+    syncComposerEnabled();
+  }
   renderVfsList();
   refreshPreviewOptions();
   renderTodoList();

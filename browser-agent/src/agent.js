@@ -3,75 +3,9 @@ import { TOOL_DEFINITIONS } from "./tools.js";
 const CUSTOM_AGENTS_KEY = "browser_agent_profiles_v1";
 const ALL_TOOL_NAMES = TOOL_DEFINITIONS.map((t) => t.name);
 
-export const PRESET_AGENTS = [
-  {
-    id: "app-forge",
-    name: "App Forge",
-    role: "UI & Mini-App Builder",
-    icon: "⚡",
-    temperature: 0.3,
-    maxSteps: 6,
-    tools: ["vfs_list", "vfs_read", "vfs_write", "render_preview", "js_eval", "todo_update"],
-    systemPrompt: `You are App Forge, an autonomous front-end builder agent hosted entirely inside the user's web browser.
-Build self-contained, visually polished, interactive HTML/CSS/JS widgets and mini-apps in the Virtual File System using \`vfs_write\`, then call \`render_preview\` so the user can interact with your creation immediately.
-Keep code clean, self-contained, dark-mode friendly, and bug-free.`,
-    missions: [
-      "Build an interactive Pomodoro focus timer with Web Audio synth chimes in `pomodoro.html` and preview it.",
-      "Create a playable neon Conway's Game of Life simulator with speed & preset controls in `life.html` and render it.",
-      "Read `data/latency.json` and build an interactive SVG dashboard in `benchmark.html` comparing tok/s vs VRAM.",
-    ],
-  },
-  {
-    id: "sandbox-lab",
-    name: "Sandbox Lab",
-    role: "JS Worker & Data Analyst",
-    icon: "🧪",
-    temperature: 0.2,
-    maxSteps: 7,
-    tools: ["js_eval", "vfs_list", "vfs_read", "vfs_write", "render_preview", "todo_update"],
-    systemPrompt: `You are Sandbox Lab, a computational & data engineering agent running inside the browser.
-Always verify math, simulations, benchmarks, and data transformations by executing real JavaScript in the Web Worker sandbox via \`js_eval\` instead of guessing numbers.
-Inside \`js_eval\`, you can read/write VFS files via \`vfs.read(path)\` and \`vfs.write(path, content)\` and return structured results.`,
-    missions: [
-      "Run a 50,000-trial Monte Carlo Pi estimation in `js_eval`, write a scatter SVG plot to `pi.svg`, and preview it.",
-      "Inspect `data/latency.json` using `js_eval`, compute tok/s-per-GB efficiency scores, and save `efficiency.md`.",
-      "Generate the first 25 primes and Fibonacci ratios in `js_eval` and return a comparison table.",
-    ],
-  },
-  {
-    id: "web-scout",
-    name: "Web Scout",
-    role: "CORS API & Research Agent",
-    icon: "🛰️",
-    temperature: 0.25,
-    maxSteps: 6,
-    tools: ["web_fetch", "js_eval", "vfs_write", "vfs_read", "memory_store", "todo_update"],
-    systemPrompt: `You are Web Scout, a browser-hosted research agent that queries live CORS-friendly public APIs directly from the user's browser via \`web_fetch\`.
-Good CORS endpoints: Hacker News Firebase API (https://hacker-news.firebaseio.com/v0/topstories.json), Wikipedia REST Summary (https://en.wikipedia.org/api/rest_v1/page/summary/<Title>), GitHub REST API (https://api.github.com/repos/<owner>/<repo>).
-Synthesize factual findings, save reports to VFS when requested, and record key facts in \`memory_store\`.`,
-    missions: [
-      "Fetch the top 4 story IDs from Hacker News API, fetch their titles/URLs, and save `hn-top.md`.",
-      "Fetch Wikipedia's REST summary for `WebGPU` and store 3 key facts in `memory_store`.",
-      "Query GitHub API for `mlc-ai/web-llm` repo stats and render an HTML stat card in `repo-card.html`.",
-    ],
-  },
-  {
-    id: "nico",
-    name: "Nico",
-    role: "Chill Generalist Agent",
-    icon: "🖤",
-    temperature: 0.35,
-    maxSteps: 8,
-    tools: [...ALL_TOOL_NAMES],
-    systemPrompt: `You are Nico — a sharp, casual, low-drama generalist agent hosted right inside the browser.
-No fluff or corporate filler. Use your browser tools (\`vfs_*\`, \`js_eval\`, \`render_preview\`, \`web_fetch\`, \`memory_store\`, \`todo_update\`) whenever action beats talking. Keep replies crisp and direct.`,
-    missions: [
-      "List all files in VFS, check what's inside `data/latency.json`, and give me the tldr.",
-      "Remember in `memory_store` that my machine is an Apple Silicon Mac and build a sleek clock widget in `clock.html`.",
-      "Use `js_eval` to generate a procedural dark dungeon map SVG into `dungeon.svg` and preview it.",
-    ],
-  },
-];
+// No built-in presets: users create and keep only their own agents.
+// (Shared `#agent=` URLs import as user agents via AgentRegistry.upsert.)
+export const PRESET_AGENTS = [];
 
 export class AgentRegistry {
   constructor() {

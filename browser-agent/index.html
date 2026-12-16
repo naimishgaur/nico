@@ -15,7 +15,10 @@
         <button id="sideCollapseBtn" class="icon-btn" title="Hide sidebar">☰</button>
       </div>
 
-      <button id="newChatBtn" class="new-chat-btn">＋ New chat</button>
+      <div style="display: flex; gap: 8px;">
+        <button id="newChatBtn" class="new-chat-btn" style="flex: 1;">＋ New chat</button>
+        <button id="deleteChatBtn" class="icon-btn" title="Delete this chat">🗑</button>
+      </div>
 
       <div class="side-scroll">
         <div class="side-group">
@@ -225,6 +228,7 @@
       <div style="margin-top: 16px; display: flex; justify-content: space-between; gap: 8px;">
         <button id="deleteAgentBtn" class="btn btn-danger btn-sm">Delete custom</button>
         <div style="display: flex; gap: 8px;">
+          <button type="button" id="templateAgentBtn" class="btn btn-sm">Starter template</button>
           <button id="exportAgentJsonBtn" class="btn btn-sm">Export JSON</button>
           <button id="saveAgentBtn" class="btn btn-primary">Save agent</button>
         </div>
