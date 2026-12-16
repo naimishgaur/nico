@@ -526,7 +526,10 @@ async function runUserGoal() {
         },
       },
     });
-    els.loopStepLabel.textContent = result.completed ? `Done in ${result.steps} step(s)` : `Stopped after ${result.steps} step(s)`;
+    els.loopStepLabel.textContent = result.degenerate
+      ? "Model too small for this task — upgrade below"
+      : result.completed ? `Done in ${result.steps} step(s)` : `Stopped after ${result.steps} step(s)`;
+    if (result.degenerate) toast("Small model looped on tool syntax — try Plus/Max or an API key model");
     persistConversation();
   } catch (err) {
     if (abortController?.signal.aborted) {

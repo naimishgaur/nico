@@ -11,4 +11,5 @@ Updated: 2026-12-16
 - **UI (2026-12-16 restyle):** ChatGPT-like — slim sidebar (new chat, agents, chat history, engine `<details>`), centered thread + greeting + pill composer, header model picker, slide-in canvas for preview/files/activity.
 - **Plans (demo billing):** `src/plans.js` — Starter free (135M CPU), Basic $10 (SmolLM2-360M WebGPU), Plus $20 (Qwen3-0.6B), Pro $30 (both), Max $40 (7 WebGPU incl. Gemma 3 1B + Gemma 2 2B); cloud presets never gated. Plan in `vervox_plan_v1`; two-click demo checkout, no real charges. Stripe = replace `savePlan` + add backend.
 - **Gemma:** WebLLM 0.2.89 prebuilt IDs verified at runtime (`gemma3-1b-it-q4f16_1-MLC`, `gemma-2-2b-it-q4f16_1-MLC`, ungated mlc-ai mirrors). In `llm.js` catalog, Max plan only.
-- **Verified 2026-12-16:** headless-browser smoke (0 console errors, tools + mock loop + parser repairs). Model weights not pre-fetched.
+- **Watchdog:** tiny models loop on tool syntax — `isDegenerateOutput` in `agent.js` aborts step 1 with `degenerate: true`; app.js toasts "try Plus/Max or an API key model". Free 135M is chat-only in practice.
+- **Verified 2026-12-16:** headless-browser smoke (0 console errors, tools + mock loop + parser repairs + watchdog cases). Model weights not pre-fetched.

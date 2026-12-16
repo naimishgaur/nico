@@ -217,6 +217,19 @@ export function parseAssistantOutput(rawText, validToolNames = ALL_TOOL_NAMES) {
   return { thought, visibleText: rest.trim(), pendingToolCall, toolCalls };
 }
 
+// Small models often fall into a degenerate loop on tool-heavy prompts
+// (repeating "<tool_list><text>..." tags, or the same line hundreds of
+// times). Detecting that fast beats burning every step looking dead.
+export function isDegenerateOutput(text) {
+  if (!text || text.length < 60) return false;
+  const tagRepeats = (text.match(/<\w+>/g) || []).length >= 10;
+  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const counts = new Map();
+  let maxRepeat = 0;
+  for (const l of lines) { const n = (counts.get(l) || 0) + 1; counts.set(l, n); if (n > maxRepeat) maxRepeat = n; }
+  return tagRepeats || maxRepeat >= 8;
+}
+
 export async function runAgentLoop({ agent, history, userPrompt, llm, toolbox, signal, callbacks = {} }) {
   const { onStepStart = () => {}, onAssistantStream = () => {}, onAssistantDone = () => {}, onToolStart = () => {}, onToolEnd = () => {} } = callbacks;
   const useNativeCloudTools = llm.settings.backend === "cloud" && agent.tools.length > 0;
@@ -238,6 +251,10 @@ export async function runAgentLoop({ agent, history, userPrompt, llm, toolbox, s
     const mergedToolCalls = [...(turnResult.toolCalls || []), ...parsed.toolCalls];
     onAssistantDone({ step, thought: parsed.thought, visibleText: parsed.visibleText, toolCalls: mergedToolCalls, stats: turnResult.stats });
     if (signal?.aborted) break;
+    if (mergedToolCalls.length === 0 && isDegenerateOutput(turnResult.content)) {
+      history.push({ role: "assistant", content: parsed.visibleText || "(degenerate output)" });
+      return { completed: false, steps: step, degenerate: true };
+    }
     if (mergedToolCalls.length === 0) {
       history.push({ role: "assistant", content: parsed.visibleText || turnResult.content || "(done)" });
       return { completed: true, steps: step };
