@@ -32,6 +32,18 @@ export const WEBLLM_MODELS = [
     size: "~250 MB",
     badge: "Ultra-Light",
   },
+  {
+    id: "gemma3-1b-it-q4f16_1-MLC",
+    label: "Gemma 3 1B (q4f16)",
+    size: "~710 MB",
+    badge: "Google · Efficient",
+  },
+  {
+    id: "gemma-2-2b-it-q4f16_1-MLC",
+    label: "Gemma 2 2B (q4f16)",
+    size: "~1.2 GB",
+    badge: "Google · Strong",
+  },
 ];
 
 export const TRANSFORMERS_MODELS = [

@@ -52,14 +52,16 @@ export const PLANS = [
     id: "max",
     name: "Max",
     price: 40,
-    tagline: "The full 5-model WebGPU lineup",
-    features: ["All 5 WebGPU models", "Up to 3B params (Hermes 3)", "Coder 1.5B for code tasks"],
+    tagline: "The full WebGPU lineup, incl. Google Gemma",
+    features: ["All 7 WebGPU models", "Up to 3B params (Hermes 3)", "Gemma 3 1B + Gemma 2 2B included"],
     models: [
       W("Qwen3-0.6B-q4f16_1-MLC"),
       W("Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC"),
       W("Qwen3-1.7B-q4f16_1-MLC"),
       W("Hermes-3-Llama-3.2-3B-q4f16_1-MLC"),
       W("SmolLM2-360M-Instruct-q4f16_1-MLC"),
+      W("gemma3-1b-it-q4f16_1-MLC"),
+      W("gemma-2-2b-it-q4f16_1-MLC"),
     ],
   },
 ];
