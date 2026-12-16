@@ -3,7 +3,7 @@ const MEM_STORAGE_KEY = "browser_agent_memory_v1";
 const TODO_STORAGE_KEY = "browser_agent_todos_v1";
 
 export const STARTER_FILES = {
-  "README.md": `# Browser Agent Workspace
+  "README.md": `# Vervox Workspace
 
 This Virtual File System (VFS) lives entirely inside your browser's \`localStorage\`.
 Agents hosted on this site can read, write, execute JavaScript against these files in a Web Worker sandbox, and render interactive HTML/SVG previews.

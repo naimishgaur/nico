@@ -214,7 +214,7 @@ function syncComposerEnabled() {
   const ok = !!activeAgent;
   els.promptInput.disabled = !ok;
   els.sendBtn.disabled = !ok;
-  if (ok) els.promptInput.placeholder = "Message your browser agent… (Enter to run, Shift+Enter for newline)";
+  if (ok) els.promptInput.placeholder = "Message Vervox… (Enter to run, Shift+Enter for newline)";
   else els.promptInput.placeholder = "Create an agent first…";
 }
 function renderFirstRun() {
@@ -224,7 +224,7 @@ function renderFirstRun() {
   els.timeline.innerHTML = "";
   const hero = document.createElement("div");
   hero.className = "greeting";
-  hero.innerHTML = `<h1>Build your first agent</h1><p>Agents live entirely in this browser — name yours, give it a system prompt, and pick the tools it may use.</p><div class="suggestion-grid"><button class="suggestion-card" id="firstAgentBtn">＋ Create an agent<small>Starter template included — ready in seconds</small></button></div>`;
+  hero.innerHTML = `<h1>Build your first agent</h1><p>Agents live entirely in Vervox — name yours, give it a system prompt, and pick the tools it may use.</p><div class="suggestion-grid"><button class="suggestion-card" id="firstAgentBtn">＋ Create an agent<small>Starter template included — ready in seconds</small></button></div>`;
   els.timeline.appendChild(hero);
   hero.querySelector("#firstAgentBtn").addEventListener("click", () => openAgentModal(null));
   els.activeAgentIcon.textContent = "🤖";
@@ -326,7 +326,7 @@ function renderGreeting() {
     const [head, ...rest] = m.split(/[`\n]/);
     return `<button class="suggestion-card" data-mission="${escapeHtml(m)}">${escapeHtml(head)}<small>${escapeHtml(rest.join(" ").replace(/`/g, "").slice(0, 80))}</small></button>`;
   }).join("");
-  hero.innerHTML = `<h1>What can ${escapeHtml(activeAgent.name)} do for you?</h1><p>${escapeHtml(activeAgent.role)} · running 100% in this browser · ${escapeHtml(llm.getActiveModelLabel())}</p><div class="suggestion-grid">${missions}</div>`;
+  hero.innerHTML = `<h1>What can ${escapeHtml(activeAgent.name)} do for you?</h1><p>${escapeHtml(activeAgent.role)} · running 100% in Vervox · ${escapeHtml(llm.getActiveModelLabel())}</p><div class="suggestion-grid">${missions}</div>`;
   els.timeline.appendChild(hero);
   hero.querySelectorAll("[data-mission]").forEach((btn) => {
     btn.addEventListener("click", () => { els.promptInput.value = btn.dataset.mission; void runUserGoal(); });
