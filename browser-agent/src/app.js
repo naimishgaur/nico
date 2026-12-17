@@ -133,7 +133,7 @@ function renderPlanCards() {
   els.planCardsGrid.innerHTML = "";
   for (const p of PLANS) {
     const card = document.createElement("div");
-    card.className = "plan-card" + (p.id === planId ? " current" : "");
+    card.className = "plan-card" + (p.id === planId ? " current" : "") + (pendingPlanConfirm === p.id ? " confirming" : "");
     const feats = p.features.map((f) => `<li>${escapeHtml(f)}</li>`).join("");
     card.innerHTML = `<div class="plan-name">${escapeHtml(p.name)}</div>
       <div class="plan-price">$${p.price}<small>/mo</small></div>
@@ -144,7 +144,9 @@ function renderPlanCards() {
     if (p.id === planId) { btn.textContent = "Current plan"; btn.disabled = true; }
     else if (pendingPlanConfirm === p.id) { btn.textContent = `Confirm $${p.price}/mo (demo)`; btn.classList.add("btn-primary"); }
     else btn.textContent = p.price ? `Subscribe $${p.price}` : "Downgrade";
-    btn.addEventListener("click", () => {
+    // Whole card is clickable (button clicks bubble here): first click arms
+    // the confirm state, second click applies the plan.
+    card.addEventListener("click", () => {
       if (p.id === planId) return;
       if (pendingPlanConfirm !== p.id) { pendingPlanConfirm = p.id; renderPlanCards(); return; }
       pendingPlanConfirm = null;

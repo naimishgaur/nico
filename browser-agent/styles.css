@@ -189,6 +189,8 @@ body.canvas-open .canvas { width: 430px; border-left-color: #111; }
 .plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .plan-card { border: 1px solid var(--border); border-radius: 12px; padding: 12px; background: var(--surface); display: flex; flex-direction: column; gap: 8px; }
 .plan-card.current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.plan-card:not(.current) { cursor: pointer; }
+.plan-card.confirming { border-color: var(--warning, #e5a100); box-shadow: 0 0 0 2px var(--warning, #e5a100); }
 .plan-name { font-weight: 700; font-size: 14px; }
 .plan-price { font-size: 20px; font-weight: 700; }
 .plan-price small { font-size: 11px; font-weight: 400; color: var(--muted); }
