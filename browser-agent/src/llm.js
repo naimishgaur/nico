@@ -44,6 +44,54 @@ export const WEBLLM_MODELS = [
     size: "~1.2 GB",
     badge: "Google · Strong",
   },
+  {
+    id: "TinyLlama-1.1B-Chat-v1.0-q4f16_1-MLC",
+    label: "TinyLlama 1.1B (q4f16)",
+    size: "~750 MB",
+    badge: "Featherweight Chat",
+  },
+  {
+    id: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+    label: "Llama 3.2 1B (q4f16)",
+    size: "~780 MB",
+    badge: "Meta · Tiny Llama",
+  },
+  {
+    id: "SmolLM2-1.7B-Instruct-q4f16_1-MLC",
+    label: "SmolLM2 1.7B (q4f16)",
+    size: "~1.1 GB",
+    badge: "Strong Small",
+  },
+  {
+    id: "Qwen2.5-3B-Instruct-q4f16_1-MLC",
+    label: "Qwen2.5 3B (q4f16)",
+    size: "~1.9 GB",
+    badge: "Balanced All-Rounder",
+  },
+  {
+    id: "Qwen3-4B-q4f16_1-MLC",
+    label: "Qwen3 4B (q4f16)",
+    size: "~2.5 GB",
+    badge: "Frontier Small",
+  },
+  {
+    id: "Phi-3.5-mini-instruct-q4f16_1-MLC",
+    label: "Phi-3.5 Mini (q4f16)",
+    size: "~2.4 GB",
+    badge: "Microsoft · Reasoning",
+  },
+  {
+    id: "Mistral-7B-Instruct-v0.3-q4f16_1-MLC",
+    label: "Mistral 7B v0.3 (q4f16)",
+    size: "~4.1 GB",
+    badge: "Mistral · 7B Class",
+  },
+  {
+    id: "Hermes-3-Llama-3.1-8B-q4f16_1-MLC",
+    label: "Hermes 3 Llama 3.1 8B (q4f16)",
+    size: "~4.9 GB",
+    badge: "Tool Specialist · 8B",
+  },
 ];
 
 export const TRANSFORMERS_MODELS = [
@@ -64,6 +112,24 @@ export const TRANSFORMERS_MODELS = [
     label: "Qwen2.5 0.5B ONNX (q4)",
     size: "~360 MB",
     badge: "Best WASM Tool Use",
+  },
+  {
+    id: "onnx-community/Qwen2.5-1.5B-Instruct",
+    label: "Qwen2.5 1.5B ONNX (q4)",
+    size: "~1.0 GB",
+    badge: "Bigger WASM · Offline",
+  },
+  {
+    id: "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+    label: "SmolLM2 1.7B ONNX (q4)",
+    size: "~1.1 GB",
+    badge: "Strong CPU/WASM",
+  },
+  {
+    id: "onnx-community/Qwen3-1.7B-ONNX",
+    label: "Qwen3 1.7B ONNX (q4)",
+    size: "~1.1 GB",
+    badge: "Reasoning · CPU/WASM",
   },
 ];
 
