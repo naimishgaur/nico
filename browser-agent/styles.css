@@ -198,6 +198,24 @@ body.canvas-open .canvas { width: 430px; border-left-color: #111; }
 .plan-feats { margin: 0; padding-left: 16px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
 .plan-card .btn { margin-top: auto; }
 
+/* ---------- Terminal agent view ---------- */
+.terminal-view { display: none; flex: 1; min-height: 0; flex-direction: column; background: #0a0e13; color: #d6deeb; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+.main.term-mode .terminal-view { display: flex; }
+.main.term-mode .timeline, .main.term-mode .composer-zone { display: none; }
+.term-output { flex: 1; overflow-y: auto; padding: 14px 16px; white-space: pre-wrap; word-break: break-word; line-height: 1.55; }
+.term-user { color: #7ee787; }
+.term-step { color: #d29922; font-weight: 700; margin-top: 10px; }
+.term-stream { color: #e6edf3; }
+.term-tool { color: #79c0ff; }
+.term-ok { color: #3fb950; }
+.term-err { color: #ff7b72; }
+.term-dim { color: #8b949e; }
+.term-input-row { display: flex; gap: 8px; align-items: center; border-top: 1px solid #1f2937; padding: 10px 16px; }
+.term-prompt { color: #7ee787; white-space: nowrap; }
+#termInput { flex: 1; background: transparent; border: 0; outline: 0; color: #e6edf3; font: inherit; caret-color: #7ee787; }
+#termInput:disabled { opacity: 0.5; }
+.icon-btn.active { color: var(--accent); border-color: var(--accent); }
+
 @media (max-width: 900px) {
   html, body { overflow: auto; }
   .app { flex-direction: column; height: auto; min-height: 100vh; }

@@ -5,7 +5,7 @@ import { PLANS, getPlan, loadPlanId, isModelAllowed, minPlanForModel, PLAN_KEY }
 
 const $ = (id) => document.getElementById(id);
 const els = {};
-["gpuBadge","tokRateBadge","backendSelect","webllmControls","webllmModelSelect","transformersControls","tfModelSelect","cloudControls","cloudPresetSelect","cloudBaseUrlInput","cloudModelInput","cloudKeyInput","loadModelBtn","clearCacheBtn","progressWrap","progressFill","progressCaption","engineStatusDot","engineStatusText","agentList","newAgentBtn","activeAgentIcon","activeAgentName","editAgentBtn","shareAgentBtn","resetChatBtn","timeline","promptInput","sendBtn","stopBtn","loopStepLabel","enabledToolsCount","previewFileSelect","refreshPreviewBtn","popoutPreviewBtn","previewFrame","vfsFileList","vfsEditor","newFileBtn","saveFileBtn","previewCurrentFileBtn","downloadFileBtn","deleteFileBtn","resetVfsBtn","todoListContainer","clearTodosBtn","memKeyInput","memValInput","addMemBtn","memoryListContainer","clearMemBtn","manualToolSelect","manualToolArgs","runManualToolBtn","manualToolOutput","workerConsoleLog","clearConsoleBtn","agentModal","modalHeading","closeModalBtn","agentNameInput","agentRoleInput","agentIconInput","agentStepsInput","agentTempInput","agentPromptInput","agentMissionsInput","agentToolsGrid","deleteAgentBtn","templateAgentBtn","exportAgentJsonBtn","saveAgentBtn","toast","sidebar","sideCollapseBtn","sideExpandBtn","newChatBtn","chatList","deleteChatBtn","plansBtn","planBadge","pricingModal","planCardsGrid","closePricingBtn","topModelSelect","canvasToggleBtn","canvasCloseBtn"].forEach((id) => { els[id] = $(id); });
+["gpuBadge","tokRateBadge","backendSelect","webllmControls","webllmModelSelect","transformersControls","tfModelSelect","cloudControls","cloudPresetSelect","cloudBaseUrlInput","cloudModelInput","cloudKeyInput","loadModelBtn","clearCacheBtn","progressWrap","progressFill","progressCaption","engineStatusDot","engineStatusText","agentList","newAgentBtn","activeAgentIcon","activeAgentName","editAgentBtn","shareAgentBtn","resetChatBtn","timeline","promptInput","termToggleBtn","terminalView","termOutput","termInput","termPrompt","sendBtn","stopBtn","loopStepLabel","enabledToolsCount","previewFileSelect","refreshPreviewBtn","popoutPreviewBtn","previewFrame","vfsFileList","vfsEditor","newFileBtn","saveFileBtn","previewCurrentFileBtn","downloadFileBtn","deleteFileBtn","resetVfsBtn","todoListContainer","clearTodosBtn","memKeyInput","memValInput","addMemBtn","memoryListContainer","clearMemBtn","manualToolSelect","manualToolArgs","runManualToolBtn","manualToolOutput","workerConsoleLog","clearConsoleBtn","agentModal","modalHeading","closeModalBtn","agentNameInput","agentRoleInput","agentIconInput","agentStepsInput","agentTempInput","agentPromptInput","agentMissionsInput","agentToolsGrid","deleteAgentBtn","templateAgentBtn","exportAgentJsonBtn","saveAgentBtn","toast","sidebar","sideCollapseBtn","sideExpandBtn","newChatBtn","chatList","deleteChatBtn","plansBtn","planBadge","pricingModal","planCardsGrid","closePricingBtn","topModelSelect","canvasToggleBtn","canvasCloseBtn"].forEach((id) => { els[id] = $(id); });
 
 let toastTimer = null;
 function toast(msg) {
@@ -293,6 +293,7 @@ function selectAgent(id) {
 function syncComposerEnabled() {
   const ok = !!activeAgent;
   els.promptInput.disabled = !ok;
+  els.termInput.disabled = !ok;
   els.sendBtn.disabled = !ok;
   if (ok) els.promptInput.placeholder = "Message Vervox… (Enter to run, Shift+Enter for newline)";
   else els.promptInput.placeholder = "Create an agent first…";
@@ -380,6 +381,7 @@ function replayHistory() {
 function startNewChat() {
   currentConvoId = null;
   conversationHistory = [];
+  if (els.termOutput) els.termOutput.innerHTML = "";
   els.loopStepLabel.textContent = "Idle";
   renderChatList();
   renderGreeting();
@@ -490,10 +492,55 @@ function updateToolCard(id, output, isError, durationMs) {
   els.timeline.scrollTop = els.timeline.scrollHeight;
 }
 
+// ---------- Terminal view ----------
+let termStreamEl = null;
+let termBooted = false;
+function scrollTerm() { els.termOutput.scrollTop = els.termOutput.scrollHeight; }
+function termPrint(text, cls = "") {
+  const d = document.createElement("div");
+  if (cls) d.className = cls;
+  d.textContent = text;
+  els.termOutput.appendChild(d);
+  scrollTerm();
+  return d;
+}
+function termBoot() {
+  if (termBooted) return;
+  termBooted = true;
+  termPrint("Vervox agent terminal — type a goal and press Enter. `clear` resets.", "term-dim");
+}
+function syncTermPrompt() {
+  const n = (activeAgent?.name || "agent").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  els.termPrompt.textContent = `${n || "agent"}@vervox:~$`;
+}
+function termEcho(prompt) { syncTermPrompt(); termPrint(`${els.termPrompt.textContent} ${prompt}`, "term-user"); }
+function termStream(text) {
+  if (!termStreamEl || !termStreamEl.isConnected) termStreamEl = termPrint("", "term-stream");
+  termStreamEl.textContent = text;
+  scrollTerm();
+}
+function setTerminalMode(on) {
+  document.querySelector("main.main")?.classList.toggle("term-mode", on);
+  els.termToggleBtn.classList.toggle("active", on);
+  els.termToggleBtn.title = on ? "Chat view" : "Terminal agent view";
+  if (on) { termBoot(); syncTermPrompt(); els.termInput.focus(); }
+}
+els.termToggleBtn.addEventListener("click", () => setTerminalMode(!document.querySelector("main.main")?.classList.contains("term-mode")));
+els.termOutput.addEventListener("click", () => els.termInput.focus());
+els.termInput.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  const v = els.termInput.value.trim();
+  if (!v) return;
+  els.termInput.value = "";
+  if (v === "clear") { els.termOutput.innerHTML = ""; termStreamEl = null; termBooted = false; termBoot(); return; }
+  void runUserGoal(v);
+});
+
 // ---------- Run loop ----------
-async function runUserGoal() {
+async function runUserGoal(promptText) {
   if (!activeAgent) { toast("Create an agent first"); openAgentModal(null); return; }
-  const prompt = els.promptInput.value.trim();
+  const prompt = (promptText ?? els.promptInput.value).trim();
   if (!prompt) return;
   if (abortController) { toast("Agent already running — stop it first"); return; }
   persistEngineFromUI();
@@ -505,6 +552,8 @@ async function runUserGoal() {
   els.loopStepLabel.textContent = "Working…";
   appendUserMessage(prompt);
   persistConversation();
+  termEcho(prompt);
+  els.termInput.disabled = true;
 
   const toolCardIds = new Map();
   try {
@@ -517,20 +566,36 @@ async function runUserGoal() {
       callbacks: {
         onStepStart: ({ step, maxSteps }) => {
           els.loopStepLabel.textContent = `Step ${step}/${maxSteps}`;
+          termPrint(`── step ${step}/${maxSteps} ──`, "term-step");
           startAssistantCard(step, maxSteps);
         },
-        onAssistantStream: ({ thought, visibleText, pendingToolCall }) => streamAssistantText(thought, visibleText, pendingToolCall),
-        onAssistantDone: (info) => { finalizeAssistantCard(info); persistConversation(); },
-        onToolStart: ({ toolCall }) => { toolCardIds.set(toolCall.id, renderToolCard(0, toolCall)); },
+        onAssistantStream: ({ thought, visibleText, pendingToolCall }) => {
+          streamAssistantText(thought, visibleText, pendingToolCall);
+          termStream(visibleText || thought || "");
+        },
+        onAssistantDone: (info) => {
+          finalizeAssistantCard(info); persistConversation();
+          if (termStreamEl?.isConnected && !termStreamEl.textContent.trim()) termStreamEl.remove();
+          termStreamEl = null;
+          const tps = info?.stats?.tokPerSec || info?.tokPerSec;
+          termPrint(tps ? `✓ ${tps} tok/s` : "✓ done", "term-dim");
+        },
+        onToolStart: ({ toolCall }) => {
+          toolCardIds.set(toolCall.id, renderToolCard(0, toolCall));
+          termPrint(`→ ${toolCall.name}(${JSON.stringify(toolCall.arguments ?? {}).slice(0, 180)})`, "term-tool");
+        },
         onToolEnd: ({ toolCall, output, isError, durationMs }) => {
           updateToolCard(toolCardIds.get(toolCall.id), output, isError, durationMs);
           persistConversation();
+          const str = typeof output === "string" ? output : JSON.stringify(output);
+          termPrint(`${isError ? "✗" : "✓"} ${toolCall.name} · ${durationMs}ms${str ? "\n" + str.slice(0, 800) : ""}`, isError ? "term-err" : "term-dim");
         },
       },
     });
     els.loopStepLabel.textContent = result.degenerate
       ? "Model too small for this task — upgrade below"
       : result.completed ? `Done in ${result.steps} step(s)` : `Stopped after ${result.steps} step(s)`;
+    termPrint(result.degenerate ? "✗ Model too small for this task — upgrade the plan or use an API key model" : result.completed ? `✓ Done in ${result.steps} step(s)` : `■ Stopped after ${result.steps} step(s)`, result.completed ? "term-ok" : "term-err");
     if (result.degenerate) toast("Small model looped on tool syntax — try Plus/Max or an API key model");
     persistConversation();
   } catch (err) {
@@ -538,6 +603,7 @@ async function runUserGoal() {
       els.loopStepLabel.textContent = "Stopped";
     } else {
       els.loopStepLabel.textContent = "Error";
+      termPrint(`✗ ${err?.message || err}`, "term-err");
       appendUserMessage(`⚠️ Agent error: ${err?.message || err}`);
       llm.onStatus({ state: "error", label: String(err?.message || err).slice(0, 140) });
     }
@@ -545,9 +611,11 @@ async function runUserGoal() {
     abortController = null;
     els.sendBtn.style.display = "";
     els.stopBtn.style.display = "none";
+    els.termInput.disabled = !activeAgent;
+    if (document.querySelector("main.main")?.classList.contains("term-mode")) els.termInput.focus();
   }
 }
-els.sendBtn.addEventListener("click", runUserGoal);
+els.sendBtn.addEventListener("click", () => runUserGoal());
 els.promptInput.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void runUserGoal(); }
 });

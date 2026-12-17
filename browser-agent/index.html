@@ -113,6 +113,7 @@
           <select id="topModelSelect" class="model-picker" title="Browser LLM engine + model"></select>
         </div>
         <div class="header-actions">
+          <button id="termToggleBtn" class="icon-btn" title="Terminal agent view">❯_</button>
           <button id="canvasToggleBtn" class="icon-btn" title="Toggle workspace canvas">◫</button>
           <button id="shareAgentBtn" class="icon-btn" title="Copy shareable agent URL">⤴</button>
           <button id="editAgentBtn" class="icon-btn" title="Configure agent">⚙</button>
@@ -121,6 +122,14 @@
       </header>
 
       <div id="timeline" class="timeline"></div>
+
+      <div id="terminalView" class="terminal-view">
+        <div id="termOutput" class="term-output"></div>
+        <div class="term-input-row">
+          <span id="termPrompt" class="term-prompt">agent@vervox:~$</span>
+          <input id="termInput" type="text" placeholder="type a goal, press Enter…" autocomplete="off" spellcheck="false" />
+        </div>
+      </div>
 
       <footer class="composer-zone">
         <div class="composer">
