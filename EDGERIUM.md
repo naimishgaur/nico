@@ -1,0 +1,24 @@
+# Edgerium — best of Edge + Chromium
+
+A new browser shell combining Microsoft Edge features (◆) with Chromium features (▲), plus fixes neither has.
+
+## Run (real web browsing)
+
+```sh
+bun edgerium-proxy.ts          # proxy + static server on :43210
+# open http://127.0.0.1:43210/edgerium.html
+```
+
+Without the proxy the UI still works on internal pages (`edgerium://newtab`, `flags`, `extensions`, `tasks`…); external sites need the proxy because Chrome/Edge refuse most sites in iframes (X-Frame-Options/CSP). The proxy strips those headers and injects a bridge that syncs title/text and intercepts link clicks (⇧ = split-right, ⌘ = new tab).
+
+## Edge ◆ features
+Vertical tabs, split screen (drag divider), sleeping tabs, Efficiency mode, Workspaces, right sidebar (Copilot / Collections / Drop / History / Downloads), Immersive Reader (themes, line focus, grammar, read-aloud), Web Capture, bookmarks bar, Discover feed on new tab.
+
+## Chromium ▲ features
+Omnibox with calculator/unit conversion + bangs (`!yt`, `!gh`, `!wiki`), tab groups, tab search `Ctrl+Shift+A`, command palette `Ctrl+K`, DevTools dock `F12` (Elements/Console/Network/Performance/Memory), task manager `Shift+Esc`, `edgerium://flags`, extensions page, full keyboard shortcuts (`edgerium://shortcuts`).
+
+## Edgerium-only
+Privacy shield (ads/trackers blocked, per-site dark mode), Unhook/minulo built in to block YouTube Shorts (from 2026-11-09), zero telemetry, all state in `localStorage` (`edgerium_state_v1`). Reset anytime: Settings → Reset Edgerium.
+
+## Files
+`edgerium.html` shell · `edgerium-styles.css` · `edgerium-data.js` (seed/state) · `edgerium-pages.js` (`edgerium://*`) · `edgerium-extras.js` (sidebar/reader/devtools/palette) · `edgerium-app.js` (tabs/omnibox/nav) · `edgerium-proxy.ts` (Bun server). DevTools REPL: `edgerium.tabs()`.
