@@ -53,6 +53,12 @@
         </div>
 
         <div class="side-group">
+          <div class="side-label">Account</div>
+          <button id="accountBtn" class="ghost-btn">👤 <span id="accountBadge">Guest</span></button>
+          <button id="settingsBtn" class="ghost-btn">⚙️ Settings</button>
+        </div>
+
+        <div class="side-group">
           <div class="side-label">Browser engine</div>
           <details id="engineDetails" class="engine-details">
             <summary>
@@ -277,6 +283,54 @@
       </div>
       <p class="pricing-sub">Unlock bigger open models for in-browser inference. Demo checkout — no real charge yet.</p>
       <div id="planCardsGrid" class="plan-grid"></div>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settingsModal" class="modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Settings</h2>
+        <button id="closeSettingsBtn" class="icon-btn">✕</button>
+      </div>
+      <label class="field-label" for="setNameInput">Display name</label>
+      <input id="setNameInput" type="text" placeholder="Your name" />
+      <label class="field-label" for="setEmailInput">Email</label>
+      <input id="setEmailInput" type="email" placeholder="you@example.com" />
+      <div class="modal-grid" style="margin-top: 10px;">
+        <div><label class="field-label" for="setStepsInput">Default agent max steps</label><input id="setStepsInput" type="number" min="1" max="15" /></div>
+        <div><label class="field-label">Plan access</label>
+          <label class="tool-check"><input id="setUnlockToggle" type="checkbox" /> Test unlock — all plans free</label></div>
+      </div>
+      <p class="pricing-sub">Saved only in this browser. Test unlock gives Max-plan model access for evaluation — no payment.</p>
+      <div style="margin-top: 14px; display: flex; justify-content: space-between; gap: 8px;">
+        <button id="clearAllBtn" class="btn btn-danger btn-sm">Clear all local data</button>
+        <button id="saveSettingsBtn" class="btn btn-primary">Save settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACCOUNT MODAL -->
+  <div id="accountModal" class="modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Account</h2>
+        <button id="closeAccountBtn" class="icon-btn">✕</button>
+      </div>
+      <div class="acct-row">
+        <div id="acctAvatar" class="acct-avatar">G</div>
+        <div>
+          <div id="acctName" class="acct-name">Guest</div>
+          <div id="acctEmail" class="acct-email">No email saved — local only</div>
+        </div>
+      </div>
+      <div id="acctPlan" class="acct-plan">Plan: Starter (free)</div>
+      <label class="tool-check" style="margin-top: 10px;"><input id="acctUnlockToggle" type="checkbox" /> Test unlock — all plans free (testing)</label>
+      <p class="pricing-sub">Vervox accounts are local to this browser — no server, no password. Test unlock grants Max-plan access for evaluation.</p>
+      <div style="margin-top: 14px; display: flex; gap: 8px; justify-content: flex-end;">
+        <button id="acctEditBtn" class="btn btn-sm">Edit profile</button>
+        <button id="acctManageBtn" class="btn btn-primary">Manage plan</button>
+      </div>
     </div>
   </div>
 

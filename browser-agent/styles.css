@@ -218,6 +218,11 @@ body.canvas-open .canvas { width: 430px; border-left-color: #111; }
 #termInput { flex: 1; background: transparent; border: 0; outline: 0; color: #e6edf3; font: inherit; caret-color: #7ee787; }
 #termInput:disabled { opacity: 0.5; }
 .icon-btn.active { color: var(--accent); border-color: var(--accent); }
+.acct-row { display: flex; gap: 12px; align-items: center; margin: 4px 0 12px; }
+.acct-avatar { width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; }
+.acct-name { font-weight: 700; font-size: 15px; }
+.acct-email { color: var(--muted); font-size: 12.5px; }
+.acct-plan { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface); font-size: 13px; }
 
 @media (max-width: 900px) {
   html, body { overflow: auto; }

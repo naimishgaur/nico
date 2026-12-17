@@ -1,11 +1,11 @@
 import { BrowserVFS, AgentMemoryStore, AgentTodoStore, BrowserToolbox, TOOL_DEFINITIONS, STARTER_FILES } from "./tools.js";
 import { BrowserLLMRuntime, WEBLLM_MODELS, TRANSFORMERS_MODELS, CLOUD_PRESETS, probeWebGPU } from "./llm.js";
 import { AgentRegistry, sanitizeAgentConfig, encodeAgentToHash, decodeAgentFromHash, runAgentLoop, parseAssistantOutput } from "./agent.js";
-import { PLANS, getPlan, loadPlanId, isModelAllowed, minPlanForModel, PLAN_KEY } from "./plans.js";
+import { PLANS, getPlan, loadPlanId, isModelAllowed, minPlanForModel, PLAN_KEY, isTestUnlocked, setTestUnlocked } from "./plans.js";
 
 const $ = (id) => document.getElementById(id);
 const els = {};
-["gpuBadge","tokRateBadge","backendSelect","webllmControls","webllmModelSelect","transformersControls","tfModelSelect","cloudControls","cloudPresetSelect","cloudBaseUrlInput","cloudModelInput","cloudKeyInput","loadModelBtn","clearCacheBtn","progressWrap","progressFill","progressCaption","engineStatusDot","engineStatusText","agentList","newAgentBtn","activeAgentIcon","activeAgentName","editAgentBtn","shareAgentBtn","resetChatBtn","timeline","promptInput","termToggleBtn","terminalView","termOutput","termInput","termPrompt","termCloseBtn","sendBtn","stopBtn","loopStepLabel","enabledToolsCount","previewFileSelect","refreshPreviewBtn","popoutPreviewBtn","previewFrame","vfsFileList","vfsEditor","newFileBtn","saveFileBtn","previewCurrentFileBtn","downloadFileBtn","deleteFileBtn","resetVfsBtn","todoListContainer","clearTodosBtn","memKeyInput","memValInput","addMemBtn","memoryListContainer","clearMemBtn","manualToolSelect","manualToolArgs","runManualToolBtn","manualToolOutput","workerConsoleLog","clearConsoleBtn","agentModal","modalHeading","closeModalBtn","agentNameInput","agentRoleInput","agentIconInput","agentStepsInput","agentTempInput","agentPromptInput","agentMissionsInput","agentToolsGrid","deleteAgentBtn","templateAgentBtn","exportAgentJsonBtn","saveAgentBtn","toast","sidebar","sideCollapseBtn","sideExpandBtn","newChatBtn","chatList","deleteChatBtn","plansBtn","planBadge","pricingModal","planCardsGrid","closePricingBtn","topModelSelect","canvasToggleBtn","canvasCloseBtn"].forEach((id) => { els[id] = $(id); });
+["gpuBadge","tokRateBadge","backendSelect","webllmControls","webllmModelSelect","transformersControls","tfModelSelect","cloudControls","cloudPresetSelect","cloudBaseUrlInput","cloudModelInput","cloudKeyInput","loadModelBtn","clearCacheBtn","progressWrap","progressFill","progressCaption","engineStatusDot","engineStatusText","agentList","newAgentBtn","activeAgentIcon","activeAgentName","editAgentBtn","shareAgentBtn","resetChatBtn","timeline","promptInput","termToggleBtn","terminalView","termOutput","termInput","termPrompt","termCloseBtn","sendBtn","stopBtn","loopStepLabel","enabledToolsCount","previewFileSelect","refreshPreviewBtn","popoutPreviewBtn","previewFrame","vfsFileList","vfsEditor","newFileBtn","saveFileBtn","previewCurrentFileBtn","downloadFileBtn","deleteFileBtn","resetVfsBtn","todoListContainer","clearTodosBtn","memKeyInput","memValInput","addMemBtn","memoryListContainer","clearMemBtn","manualToolSelect","manualToolArgs","runManualToolBtn","manualToolOutput","workerConsoleLog","clearConsoleBtn","agentModal","modalHeading","closeModalBtn","agentNameInput","agentRoleInput","agentIconInput","agentStepsInput","agentTempInput","agentPromptInput","agentMissionsInput","agentToolsGrid","deleteAgentBtn","templateAgentBtn","exportAgentJsonBtn","saveAgentBtn","toast","sidebar","sideCollapseBtn","sideExpandBtn","newChatBtn","chatList","deleteChatBtn","plansBtn","planBadge","pricingModal","planCardsGrid","closePricingBtn","settingsBtn","accountBtn","accountBadge","settingsModal","accountModal","closeSettingsBtn","closeAccountBtn","setNameInput","setEmailInput","setStepsInput","setUnlockToggle","saveSettingsBtn","clearAllBtn","acctAvatar","acctName","acctEmail","acctPlan","acctUnlockToggle","acctManageBtn","acctEditBtn","topModelSelect","canvasToggleBtn","canvasCloseBtn"].forEach((id) => { els[id] = $(id); });
 
 let toastTimer = null;
 function toast(msg) {
@@ -128,6 +128,56 @@ function renderPlanBadge() {
   const p = getPlan(planId);
   els.planBadge.textContent = p.price ? `${p.name} ($${p.price}/mo)` : `${p.name} (free)`;
 }
+
+// ---------- Account + settings (local only) ----------
+const ACCOUNT_KEY = "vervox_account_v1";
+function loadAccount() { try { return JSON.parse(localStorage.getItem(ACCOUNT_KEY)) || {}; } catch { return {}; } }
+function saveAccount(a) { try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(a)); } catch {} }
+function renderAccount() {
+  const a = loadAccount();
+  const display = a.name || "Guest";
+  if (els.accountBadge) els.accountBadge.textContent = display;
+  if (els.acctAvatar) els.acctAvatar.textContent = display.charAt(0).toUpperCase();
+  if (els.acctName) els.acctName.textContent = display;
+  if (els.acctEmail) els.acctEmail.textContent = a.email || "No email saved — local only";
+  if (els.acctPlan) {
+    const p = getPlan(planId);
+    els.acctPlan.textContent = isTestUnlocked()
+      ? `Plan: ${p.name} ($${p.price}/mo) · Test unlock active — all plans free`
+      : `Plan: ${p.name} (${p.price ? `$${p.price}/mo` : "free"})`;
+  }
+  const on = isTestUnlocked();
+  if (els.acctUnlockToggle) els.acctUnlockToggle.checked = on;
+  if (els.setUnlockToggle) els.setUnlockToggle.checked = on;
+}
+function applyTestUnlock(on) {
+  setTestUnlocked(on);
+  if (on) {
+    // Stash the user's real selected plan first: setPlan("max") would
+    // otherwise overwrite PLAN_KEY and toggling off could never restore it.
+    try {
+      if (!localStorage.getItem("vervox_plan_before_unlock_v1")) {
+        localStorage.setItem("vervox_plan_before_unlock_v1", localStorage.getItem(PLAN_KEY) || "free");
+      }
+    } catch {}
+    setPlan("max");
+  } else {
+    let restore = "free";
+    try { restore = localStorage.getItem("vervox_plan_before_unlock_v1") || restore; } catch {}
+    if (!PLANS.some((p) => p.id === restore)) restore = "free";
+    setPlan(restore);
+    try { localStorage.removeItem("vervox_plan_before_unlock_v1"); } catch {}
+  }
+  renderAccount();
+}
+function openSettings() {
+  const a = loadAccount();
+  els.setNameInput.value = a.name || "";
+  els.setEmailInput.value = a.email || "";
+  els.setStepsInput.value = a.defaultSteps ?? 6;
+  els.setUnlockToggle.checked = isTestUnlocked();
+  els.settingsModal.classList.add("open");
+}
 let pendingPlanConfirm = null;
 function renderPlanCards() {
   els.planCardsGrid.innerHTML = "";
@@ -159,6 +209,31 @@ function renderPlanCards() {
 els.plansBtn.addEventListener("click", () => { pendingPlanConfirm = null; renderPlanCards(); els.pricingModal.classList.add("open"); });
 els.closePricingBtn.addEventListener("click", () => els.pricingModal.classList.remove("open"));
 els.pricingModal.addEventListener("click", (e) => { if (e.target === els.pricingModal) els.pricingModal.classList.remove("open"); });
+els.settingsBtn?.addEventListener("click", openSettings);
+els.closeSettingsBtn?.addEventListener("click", () => els.settingsModal.classList.remove("open"));
+els.settingsModal?.addEventListener("click", (e) => { if (e.target === els.settingsModal) els.settingsModal.classList.remove("open"); });
+els.accountBtn?.addEventListener("click", () => { renderAccount(); els.accountModal.classList.add("open"); });
+els.closeAccountBtn?.addEventListener("click", () => els.accountModal.classList.remove("open"));
+els.accountModal?.addEventListener("click", (e) => { if (e.target === els.accountModal) els.accountModal.classList.remove("open"); });
+els.saveSettingsBtn?.addEventListener("click", () => {
+  const a = loadAccount();
+  a.name = els.setNameInput.value.trim();
+  a.email = els.setEmailInput.value.trim();
+  a.defaultSteps = Math.min(15, Math.max(1, Number(els.setStepsInput.value) || 6));
+  saveAccount(a);
+  applyTestUnlock(els.setUnlockToggle.checked);
+  els.settingsModal.classList.remove("open");
+  toast("Settings saved");
+});
+els.acctUnlockToggle?.addEventListener("change", () => applyTestUnlock(els.acctUnlockToggle.checked));
+els.acctManageBtn?.addEventListener("click", () => { els.accountModal.classList.remove("open"); pendingPlanConfirm = null; renderPlanCards(); els.pricingModal.classList.add("open"); });
+els.acctEditBtn?.addEventListener("click", () => { els.accountModal.classList.remove("open"); openSettings(); });
+els.clearAllBtn?.addEventListener("click", () => {
+  if (!confirm("Clear ALL Vervox local data (agents, chats, settings, plan)? This cannot be undone.")) return;
+  Object.keys(localStorage).filter((k) => /vervox|browser_agent/i.test(k)).forEach((k) => localStorage.removeItem(k));
+  location.reload();
+});
+renderAccount();
 function buildTopPicker() {
   els.topModelSelect.innerHTML = topPickerOptions().map((o) => `<option value="${escapeHtml(o.value)}"${o.locked ? " disabled" : ""}>${escapeHtml(o.label)}</option>`).join("");
   syncTopPicker();
@@ -848,7 +923,7 @@ function openAgentModal(agent = null) {
   els.agentNameInput.value = agent?.name || "";
   els.agentRoleInput.value = agent?.role || "";
   els.agentIconInput.value = agent?.icon || "🤖";
-  els.agentStepsInput.value = agent?.maxSteps ?? 6;
+  els.agentStepsInput.value = agent?.maxSteps ?? loadAccount().defaultSteps ?? 6;
   els.agentTempInput.value = agent?.temperature ?? 0.3;
   els.agentPromptInput.value = agent?.systemPrompt || "";
   els.agentMissionsInput.value = (agent?.missions || []).join("\n");

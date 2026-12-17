@@ -9,6 +9,15 @@
 // for a Stripe entitlement check is the documented upgrade path.
 export const PLAN_KEY = "vervox_plan_v1";
 
+/** Testing switch: when on (default), every plan's models are unlocked. */
+export const TEST_UNLOCK_KEY = "vervox_test_unlock_v1";
+export function isTestUnlocked() {
+  try { return localStorage.getItem(TEST_UNLOCK_KEY) !== "0"; } catch { return true; }
+}
+export function setTestUnlocked(on) {
+  try { localStorage.setItem(TEST_UNLOCK_KEY, on ? "1" : "0"); } catch {}
+}
+
 const W = (id) => `webllm::${id}`;
 const T = (id) => `transformers::${id}`;
 
@@ -71,6 +80,7 @@ export function getPlan(id) {
 }
 
 export function loadPlanId() {
+  if (isTestUnlocked()) return "max";
   try {
     const id = localStorage.getItem(PLAN_KEY);
     return PLANS.some((p) => p.id === id) ? id : "free";
@@ -82,11 +92,13 @@ export function loadPlanId() {
 /** Cloud/API presets are never gated (user's own provider key). */
 export function isModelAllowed(planId, pickerValue) {
   if (String(pickerValue).startsWith("cloud::")) return true;
+  if (isTestUnlocked()) return true;
   return getPlan(planId).models.includes(pickerValue);
 }
 
 /** Cheapest plan that unlocks a picker value — for 🔒 labels. */
 export function minPlanForModel(pickerValue) {
+  if (isTestUnlocked()) return null;
   if (String(pickerValue).startsWith("cloud::")) return null;
   return PLANS.find((p) => p.models.includes(pickerValue)) || null;
 }
