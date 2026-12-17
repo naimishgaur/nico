@@ -293,7 +293,7 @@ function selectAgent(id) {
 function syncComposerEnabled() {
   const ok = !!activeAgent;
   els.promptInput.disabled = !ok;
-  els.termInput.disabled = !ok;
+  if (els.termInput) els.termInput.disabled = !ok;
   els.sendBtn.disabled = !ok;
   if (ok) els.promptInput.placeholder = "Message Vervox… (Enter to run, Shift+Enter for newline)";
   else els.promptInput.placeholder = "Create an agent first…";
@@ -495,8 +495,9 @@ function updateToolCard(id, output, isError, durationMs) {
 // ---------- Terminal view ----------
 let termStreamEl = null;
 let termBooted = false;
-function scrollTerm() { els.termOutput.scrollTop = els.termOutput.scrollHeight; }
+function scrollTerm() { if (els.termOutput) els.termOutput.scrollTop = els.termOutput.scrollHeight; }
 function termPrint(text, cls = "") {
+  if (!els.termOutput) return document.createElement("div");
   const d = document.createElement("div");
   if (cls) d.className = cls;
   d.textContent = text;
@@ -511,9 +512,9 @@ function termBoot() {
 }
 function syncTermPrompt() {
   const n = (activeAgent?.name || "agent").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-  els.termPrompt.textContent = `${n || "agent"}@vervox:~$`;
+  if (els.termPrompt) els.termPrompt.textContent = `${n || "agent"}@vervox:~$`;
 }
-function termEcho(prompt) { syncTermPrompt(); termPrint(`${els.termPrompt.textContent} ${prompt}`, "term-user"); }
+function termEcho(prompt) { syncTermPrompt(); termPrint(`${els.termPrompt?.textContent || "agent@vervox:~$"} ${prompt}`, "term-user"); }
 function termStream(text) {
   if (!termStreamEl || !termStreamEl.isConnected) termStreamEl = termPrint("", "term-stream");
   termStreamEl.textContent = text;
@@ -521,13 +522,13 @@ function termStream(text) {
 }
 function setTerminalMode(on) {
   document.querySelector("main.main")?.classList.toggle("term-mode", on);
-  els.termToggleBtn.classList.toggle("active", on);
-  els.termToggleBtn.title = on ? "Chat view" : "Terminal agent view";
-  if (on) { termBoot(); syncTermPrompt(); els.termInput.focus(); }
+  els.termToggleBtn?.classList.toggle("active", on);
+  if (els.termToggleBtn) els.termToggleBtn.title = on ? "Chat view" : "Terminal agent view";
+  if (on) { termBoot(); syncTermPrompt(); els.termInput?.focus(); }
 }
-els.termToggleBtn.addEventListener("click", () => setTerminalMode(!document.querySelector("main.main")?.classList.contains("term-mode")));
-els.termOutput.addEventListener("click", () => els.termInput.focus());
-els.termInput.addEventListener("keydown", (e) => {
+els.termToggleBtn?.addEventListener("click", () => setTerminalMode(!document.querySelector("main.main")?.classList.contains("term-mode")));
+els.termOutput?.addEventListener("click", () => els.termInput?.focus());
+els.termInput?.addEventListener("keydown", (e) => {
   if (e.key !== "Enter") return;
   e.preventDefault();
   const v = els.termInput.value.trim();
@@ -553,7 +554,7 @@ async function runUserGoal(promptText) {
   appendUserMessage(prompt);
   persistConversation();
   termEcho(prompt);
-  els.termInput.disabled = true;
+  if (els.termInput) els.termInput.disabled = true;
 
   const toolCardIds = new Map();
   try {
@@ -611,8 +612,8 @@ async function runUserGoal(promptText) {
     abortController = null;
     els.sendBtn.style.display = "";
     els.stopBtn.style.display = "none";
-    els.termInput.disabled = !activeAgent;
-    if (document.querySelector("main.main")?.classList.contains("term-mode")) els.termInput.focus();
+    if (els.termInput) els.termInput.disabled = !activeAgent;
+    if (document.querySelector("main.main")?.classList.contains("term-mode")) els.termInput?.focus();
   }
 }
 els.sendBtn.addEventListener("click", () => runUserGoal());
