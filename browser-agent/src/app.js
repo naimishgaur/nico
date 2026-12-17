@@ -5,7 +5,7 @@ import { PLANS, getPlan, loadPlanId, isModelAllowed, minPlanForModel, PLAN_KEY, 
 
 const $ = (id) => document.getElementById(id);
 const els = {};
-["gpuBadge","tokRateBadge","backendSelect","webllmControls","webllmModelSelect","transformersControls","tfModelSelect","cloudControls","cloudPresetSelect","cloudBaseUrlInput","cloudModelInput","cloudKeyInput","loadModelBtn","clearCacheBtn","progressWrap","progressFill","progressCaption","engineStatusDot","engineStatusText","agentList","newAgentBtn","activeAgentIcon","activeAgentName","editAgentBtn","shareAgentBtn","resetChatBtn","timeline","promptInput","termToggleBtn","terminalView","termOutput","termInput","termPrompt","termCloseBtn","sendBtn","stopBtn","loopStepLabel","enabledToolsCount","previewFileSelect","refreshPreviewBtn","popoutPreviewBtn","previewFrame","vfsFileList","vfsEditor","newFileBtn","saveFileBtn","previewCurrentFileBtn","downloadFileBtn","deleteFileBtn","resetVfsBtn","todoListContainer","clearTodosBtn","memKeyInput","memValInput","addMemBtn","memoryListContainer","clearMemBtn","manualToolSelect","manualToolArgs","runManualToolBtn","manualToolOutput","workerConsoleLog","clearConsoleBtn","agentModal","modalHeading","closeModalBtn","agentNameInput","agentRoleInput","agentIconInput","agentStepsInput","agentTempInput","agentPromptInput","agentMissionsInput","agentToolsGrid","deleteAgentBtn","templateAgentBtn","exportAgentJsonBtn","saveAgentBtn","toast","sidebar","sideCollapseBtn","sideExpandBtn","newChatBtn","chatList","deleteChatBtn","plansBtn","planBadge","pricingModal","planCardsGrid","closePricingBtn","settingsBtn","accountBtn","accountBadge","settingsModal","accountModal","closeSettingsBtn","closeAccountBtn","setNameInput","setEmailInput","setStepsInput","setUnlockToggle","saveSettingsBtn","clearAllBtn","acctAvatar","acctName","acctEmail","acctPlan","acctUnlockToggle","acctManageBtn","acctEditBtn","topModelSelect","canvasToggleBtn","canvasCloseBtn"].forEach((id) => { els[id] = $(id); });
+["gpuBadge","tokRateBadge","backendSelect","webllmControls","webllmModelSelect","transformersControls","tfModelSelect","cloudControls","cloudPresetSelect","cloudBaseUrlInput","cloudModelInput","cloudKeyInput","loadModelBtn","clearCacheBtn","progressWrap","progressFill","progressCaption","engineStatusDot","engineStatusText","agentList","newAgentBtn","activeAgentIcon","activeAgentName","editAgentBtn","shareAgentBtn","resetChatBtn","timeline","promptInput","termToggleBtn","terminalView","termOutput","termInput","termPrompt","termCloseBtn","sendBtn","stopBtn","loopStepLabel","enabledToolsCount","previewFileSelect","refreshPreviewBtn","popoutPreviewBtn","previewFrame","vfsFileList","vfsEditor","newFileBtn","saveFileBtn","previewCurrentFileBtn","downloadFileBtn","deleteFileBtn","resetVfsBtn","todoListContainer","clearTodosBtn","memKeyInput","memValInput","addMemBtn","memoryListContainer","clearMemBtn","manualToolSelect","manualToolArgs","runManualToolBtn","manualToolOutput","workerConsoleLog","clearConsoleBtn","agentModal","modalHeading","closeModalBtn","agentNameInput","agentRoleInput","agentIconInput","agentStepsInput","agentTempInput","agentPromptInput","agentMissionsInput","agentToolsGrid","deleteAgentBtn","templateAgentBtn","exportAgentJsonBtn","saveAgentBtn","toast","sidebar","sideCollapseBtn","sideExpandBtn","newChatBtn","chatList","deleteChatBtn","plansBtn","planBadge","pricingModal","planCardsGrid","closePricingBtn","settingsBtn","accountBtn","accountBadge","settingsModal","accountModal","closeSettingsBtn","closeAccountBtn","setNameInput","setEmailInput","setStepsInput","setUnlockToggle","saveSettingsBtn","clearAllBtn","acctAvatar","acctName","acctEmail","acctPlan","acctUnlockToggle","acctManageBtn","acctEditBtn","themeSelect","setTempInput","customInstructionsInput","notifToggle","testNotifBtn","voiceInputToggle","voiceReplyToggle","exportDataBtn","resetSettingsBtn","googleClientIdInput","googleBtnWrap","googleSignInBtn","demoSignInBtn","signOutBtn","acctAuthStatus","micBtn","topModelSelect","canvasToggleBtn","canvasCloseBtn"].forEach((id) => { els[id] = $(id); });
 
 let toastTimer = null;
 function toast(msg) {
@@ -131,7 +131,16 @@ function renderPlanBadge() {
 
 // ---------- Account + settings (local only) ----------
 const ACCOUNT_KEY = "vervox_account_v1";
-function loadAccount() { try { return JSON.parse(localStorage.getItem(ACCOUNT_KEY)) || {}; } catch { return {}; } }
+function loadAccount() {
+  let a = {};
+  try { a = JSON.parse(localStorage.getItem(ACCOUNT_KEY)) || {}; } catch {}
+  return { theme: "system", defaultSteps: 6, defaultTemperature: 0.3, customInstructions: "", notifications: false, voiceInput: false, voiceReply: false, googleClientId: "", signedInWith: null, avatarUrl: "", ...a };
+}
+function applyTheme() {
+  const t = loadAccount().theme || "system";
+  const resolved = t === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : t;
+  document.documentElement.dataset.theme = resolved;
+}
 function saveAccount(a) { try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(a)); } catch {} }
 function renderAccount() {
   const a = loadAccount();
@@ -149,6 +158,11 @@ function renderAccount() {
   const on = isTestUnlocked();
   if (els.acctUnlockToggle) els.acctUnlockToggle.checked = on;
   if (els.setUnlockToggle) els.setUnlockToggle.checked = on;
+  const signedIn = !!a.signedInWith;
+  if (els.acctAuthStatus) els.acctAuthStatus.textContent = signedIn ? `Signed in${a.signedInWith === "demo" ? " (demo)" : ""} as ${a.email || display}` : "Not signed in — local guest session";
+  if (els.signOutBtn) els.signOutBtn.style.display = signedIn ? "" : "none";
+  if (els.acctAvatar) els.acctAvatar.innerHTML = a.avatarUrl ? `<img src="${escapeHtml(a.avatarUrl)}" alt="" referrerpolicy="no-referrer">` : display.charAt(0).toUpperCase();
+  renderGoogleButton();
 }
 function applyTestUnlock(on) {
   setTestUnlocked(on);
@@ -170,13 +184,25 @@ function applyTestUnlock(on) {
   }
   renderAccount();
 }
-function openSettings() {
+function openSettings(pane = "general") {
   const a = loadAccount();
   els.setNameInput.value = a.name || "";
   els.setEmailInput.value = a.email || "";
   els.setStepsInput.value = a.defaultSteps ?? 6;
+  els.themeSelect.value = a.theme || "system";
+  els.setTempInput.value = a.defaultTemperature ?? 0.3;
+  els.customInstructionsInput.value = a.customInstructions || "";
+  els.notifToggle.checked = !!a.notifications;
+  els.voiceInputToggle.checked = !!a.voiceInput;
+  els.voiceReplyToggle.checked = !!a.voiceReply;
+  els.googleClientIdInput.value = a.googleClientId || "";
   els.setUnlockToggle.checked = isTestUnlocked();
+  showSettingsPane(pane);
   els.settingsModal.classList.add("open");
+}
+function showSettingsPane(name) {
+  document.querySelectorAll(".settings-nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.pane === name));
+  document.querySelectorAll(".settings-pane").forEach((p) => p.classList.toggle("active", p.dataset.pane === name));
 }
 let pendingPlanConfirm = null;
 function renderPlanCards() {
@@ -209,7 +235,7 @@ function renderPlanCards() {
 els.plansBtn.addEventListener("click", () => { pendingPlanConfirm = null; renderPlanCards(); els.pricingModal.classList.add("open"); });
 els.closePricingBtn.addEventListener("click", () => els.pricingModal.classList.remove("open"));
 els.pricingModal.addEventListener("click", (e) => { if (e.target === els.pricingModal) els.pricingModal.classList.remove("open"); });
-els.settingsBtn?.addEventListener("click", openSettings);
+els.settingsBtn?.addEventListener("click", () => openSettings());
 els.closeSettingsBtn?.addEventListener("click", () => els.settingsModal.classList.remove("open"));
 els.settingsModal?.addEventListener("click", (e) => { if (e.target === els.settingsModal) els.settingsModal.classList.remove("open"); });
 els.accountBtn?.addEventListener("click", () => { renderAccount(); els.accountModal.classList.add("open"); });
@@ -220,8 +246,18 @@ els.saveSettingsBtn?.addEventListener("click", () => {
   a.name = els.setNameInput.value.trim();
   a.email = els.setEmailInput.value.trim();
   a.defaultSteps = Math.min(15, Math.max(1, Number(els.setStepsInput.value) || 6));
+  a.theme = els.themeSelect.value;
+  a.defaultTemperature = Math.min(1.5, Math.max(0, Number(els.setTempInput.value) || 0));
+  a.customInstructions = els.customInstructionsInput.value.trim();
+  a.notifications = els.notifToggle.checked;
+  a.voiceInput = els.voiceInputToggle.checked;
+  a.voiceReply = els.voiceReplyToggle.checked;
+  a.googleClientId = els.googleClientIdInput.value.trim();
   saveAccount(a);
   applyTestUnlock(els.setUnlockToggle.checked);
+  applyTheme();
+  updateMicVisibility();
+  if (a.notifications) { try { Notification.requestPermission(); } catch {} }
   els.settingsModal.classList.remove("open");
   toast("Settings saved");
 });
@@ -233,7 +269,117 @@ els.clearAllBtn?.addEventListener("click", () => {
   Object.keys(localStorage).filter((k) => /vervox|browser_agent/i.test(k)).forEach((k) => localStorage.removeItem(k));
   location.reload();
 });
+document.querySelectorAll(".settings-nav-btn").forEach((b) => b.addEventListener("click", () => showSettingsPane(b.dataset.pane)));
+els.testNotifBtn?.addEventListener("click", async () => {
+  const perm = await Notification.requestPermission().catch(() => "denied");
+  if (perm === "granted") new Notification("Vervox", { body: "Notifications work ✓" });
+  else toast("Notifications not granted");
+});
+els.exportDataBtn?.addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), account: loadAccount(), planId, conversations }, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "vervox-export.json"; a.click();
+  URL.revokeObjectURL(url);
+  toast("Exported vervox-export.json");
+});
+els.resetSettingsBtn?.addEventListener("click", () => {
+  if (!confirm("Reset settings and account to defaults? Chats and agents are kept.")) return;
+  try { localStorage.removeItem(ACCOUNT_KEY); } catch {}
+  location.reload();
+});
+// --- Voice input ---
+function updateMicVisibility() {
+  if (els.micBtn) els.micBtn.style.display = loadAccount().voiceInput ? "" : "none";
+}
+let recognition = null;
+els.micBtn?.addEventListener("click", () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toast("Voice input not supported in this browser"); return; }
+  if (recognition) { recognition.stop(); recognition = null; els.micBtn.classList.remove("recording"); return; }
+  recognition = new SR();
+  recognition.interimResults = true;
+  recognition.onresult = (ev) => {
+    let text = "";
+    for (const r of ev.results) text += r[0].transcript;
+    const inTerm = document.querySelector("main.main")?.classList.contains("term-mode");
+    const el = inTerm ? els.termInput : els.promptInput;
+    if (el) { el.value = text; el.dispatchEvent(new Event("input", { bubbles: true })); }
+  };
+  recognition.onend = () => { recognition = null; els.micBtn?.classList.remove("recording"); };
+  recognition.onerror = () => { recognition = null; els.micBtn?.classList.remove("recording"); };
+  try { recognition.start(); els.micBtn.classList.add("recording"); } catch { recognition = null; }
+});
+// --- Google sign-in (GIS; needs Client ID in Settings) ---
+let gisLoaded = false, gisRenderedFor = "";
+function loadGIS() {
+  return new Promise((resolve) => {
+    if (window.google?.accounts?.id) return resolve(true);
+    if (gisLoaded) return resolve(false);
+    gisLoaded = true;
+    const s = document.createElement("script");
+    s.src = "https://accounts.google.com/gsi/client";
+    s.onload = () => resolve(true);
+    s.onerror = () => resolve(false);
+    document.head.appendChild(s);
+  });
+}
+async function renderGoogleButton() {
+  const wrap = els.googleBtnWrap;
+  if (!wrap) return;
+  const cid = loadAccount().googleClientId;
+  if (!cid) { wrap.innerHTML = ""; gisRenderedFor = ""; return; }
+  if (gisRenderedFor === cid) return;
+  if (!(await loadGIS())) return;
+  gisRenderedFor = cid;
+  wrap.innerHTML = "";
+  google.accounts.id.initialize({
+    client_id: cid,
+    callback: (resp) => {
+      try {
+        const payload = JSON.parse(atob(resp.credential.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+        const a = loadAccount();
+        a.name = payload.name || a.name || "";
+        a.email = payload.email || a.email || "";
+        a.avatarUrl = payload.picture || "";
+        a.signedInWith = "google";
+        saveAccount(a);
+        renderAccount();
+        toast(`Signed in as ${a.email}`);
+      } catch { toast("Google sign-in failed to parse"); }
+    },
+  });
+  google.accounts.id.renderButton(wrap, { theme: "outline", size: "large", text: "signin_with" });
+}
+els.googleSignInBtn?.addEventListener("click", async () => {
+  if (!loadAccount().googleClientId) { toast("Add your Google Client ID in Settings → Account & security first"); openSettings("account"); return; }
+  gisRenderedFor = "";
+  await renderGoogleButton();
+  toast("Use the Google button above to finish signing in");
+});
+els.demoSignInBtn?.addEventListener("click", () => {
+  const a = loadAccount();
+  const email = a.email || prompt("Demo Gmail sign-in — enter an email (stored locally only):");
+  if (!email) return;
+  a.email = email;
+  if (!a.name) a.name = email.split("@")[0];
+  a.signedInWith = "demo";
+  a.avatarUrl = "";
+  saveAccount(a);
+  renderAccount();
+  toast(`Demo signed in as ${email}`);
+});
+els.signOutBtn?.addEventListener("click", () => {
+  const a = loadAccount();
+  a.signedInWith = null;
+  a.avatarUrl = "";
+  saveAccount(a);
+  renderAccount();
+  toast("Signed out");
+});
 renderAccount();
+applyTheme();
+updateMicVisibility();
 function buildTopPicker() {
   els.topModelSelect.innerHTML = topPickerOptions().map((o) => `<option value="${escapeHtml(o.value)}"${o.locked ? " disabled" : ""}>${escapeHtml(o.label)}</option>`).join("");
   syncTopPicker();
@@ -635,7 +781,7 @@ async function runUserGoal(promptText) {
   const toolCardIds = new Map();
   try {
     const result = await runAgentLoop({
-      agent: activeAgent,
+      agent: (() => { const ci = loadAccount().customInstructions; return ci ? { ...activeAgent, systemPrompt: `${activeAgent.systemPrompt || ""}\n\nUser custom instructions:\n${ci}` } : activeAgent; })(),
       history: conversationHistory,
       userPrompt: prompt,
       llm, toolbox,
@@ -652,6 +798,13 @@ async function runUserGoal(promptText) {
         },
         onAssistantDone: (info) => {
           finalizeAssistantCard(info); persistConversation();
+          const acct = loadAccount();
+          if (acct.notifications && document.hidden && "Notification" in window && Notification.permission === "granted") {
+            new Notification(`${activeAgent.icon} ${activeAgent.name} finished`, { body: (info?.visibleText || "Done").slice(0, 120) });
+          }
+          if (acct.voiceReply && info?.visibleText) {
+            try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(info.visibleText.slice(0, 400))); } catch {}
+          }
           if (termStreamEl?.isConnected && !termStreamEl.textContent.trim()) termStreamEl.remove();
           termStreamEl = null;
           const tps = info?.stats?.tokPerSec || info?.tokPerSec;
@@ -924,7 +1077,7 @@ function openAgentModal(agent = null) {
   els.agentRoleInput.value = agent?.role || "";
   els.agentIconInput.value = agent?.icon || "🤖";
   els.agentStepsInput.value = agent?.maxSteps ?? loadAccount().defaultSteps ?? 6;
-  els.agentTempInput.value = agent?.temperature ?? 0.3;
+  els.agentTempInput.value = agent?.temperature ?? loadAccount().defaultTemperature ?? 0.3;
   els.agentPromptInput.value = agent?.systemPrompt || "";
   els.agentMissionsInput.value = (agent?.missions || []).join("\n");
   els.agentToolsGrid.innerHTML = "";

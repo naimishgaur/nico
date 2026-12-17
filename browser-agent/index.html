@@ -152,6 +152,7 @@
             <span id="loopStepLabel" class="composer-hint">Idle</span>
             <span id="enabledToolsCount" class="composer-hint"></span>
             <span class="composer-spacer"></span>
+            <button id="micBtn" class="icon-btn" title="Voice input" style="display: none;">🎤</button>
             <button id="stopBtn" class="btn btn-danger btn-sm" style="display: none;">■ Stop</button>
             <button id="sendBtn" class="send-btn" title="Run agent">↑</button>
           </div>
@@ -288,21 +289,61 @@
 
   <!-- SETTINGS MODAL -->
   <div id="settingsModal" class="modal">
-    <div class="modal-card">
+    <div class="modal-card settings-card">
       <div class="modal-head">
         <h2>Settings</h2>
         <button id="closeSettingsBtn" class="icon-btn">✕</button>
       </div>
+      <nav class="settings-nav">
+        <button type="button" class="settings-nav-btn active" data-pane="general">General</button>
+        <button type="button" class="settings-nav-btn" data-pane="personalization">Personalization</button>
+        <button type="button" class="settings-nav-btn" data-pane="notifications">Notifications</button>
+        <button type="button" class="settings-nav-btn" data-pane="voice">Voice</button>
+        <button type="button" class="settings-nav-btn" data-pane="data">Data controls</button>
+        <button type="button" class="settings-nav-btn" data-pane="account">Account &amp; security</button>
+      </nav>
+      <section class="settings-pane active" data-pane="personalization">
       <label class="field-label" for="setNameInput">Display name</label>
       <input id="setNameInput" type="text" placeholder="Your name" />
       <label class="field-label" for="setEmailInput">Email</label>
       <input id="setEmailInput" type="email" placeholder="you@example.com" />
+      <label class="field-label" for="customInstructionsInput">Custom instructions (applied to all agents)</label>
+      <textarea id="customInstructionsInput" rows="3" placeholder="e.g. Answer concisely. Prefer short steps."></textarea>
+      </section>
+      <section class="settings-pane" data-pane="general">
+      <label class="field-label" for="themeSelect">Theme</label>
+      <select id="themeSelect"><option value="system">System</option><option value="dark">Dark</option><option value="light">Light</option></select>
       <div class="modal-grid" style="margin-top: 10px;">
         <div><label class="field-label" for="setStepsInput">Default agent max steps</label><input id="setStepsInput" type="number" min="1" max="15" /></div>
         <div><label class="field-label">Plan access</label>
           <label class="tool-check"><input id="setUnlockToggle" type="checkbox" /> Test unlock — all plans free</label></div>
       </div>
+      <label class="field-label" for="setTempInput">Default temperature (new agents)</label>
+      <input id="setTempInput" type="number" step="0.05" min="0" max="1.5" />
       <p class="pricing-sub">Saved only in this browser. Test unlock gives Max-plan model access for evaluation — no payment.</p>
+      </section>
+      <section class="settings-pane" data-pane="notifications">
+        <label class="tool-check"><input id="notifToggle" type="checkbox" /> Browser notification when a run finishes</label>
+        <div style="margin-top: 10px;"><button type="button" id="testNotifBtn" class="btn btn-sm">Send test notification</button></div>
+        <p class="pricing-sub">Fires only while this tab is hidden/backgrounded. Permission is requested when you enable or test.</p>
+      </section>
+      <section class="settings-pane" data-pane="voice">
+        <label class="tool-check"><input id="voiceInputToggle" type="checkbox" /> Voice input — show microphone button in composer</label>
+        <label class="tool-check" style="margin-top: 8px;"><input id="voiceReplyToggle" type="checkbox" /> Read assistant replies aloud</label>
+        <p class="pricing-sub">Uses your browser's built-in speech services; support varies by browser (best in Chrome).</p>
+      </section>
+      <section class="settings-pane" data-pane="data">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" id="exportDataBtn" class="btn btn-sm">Export all data (JSON)</button>
+          <button type="button" id="resetSettingsBtn" class="btn btn-sm">Reset settings only</button>
+        </div>
+        <p class="pricing-sub">Export includes account, settings, plan and chats. “Clear all local data” (bottom-left) also deletes agents and chats.</p>
+      </section>
+      <section class="settings-pane" data-pane="account">
+        <label class="field-label" for="googleClientIdInput">Google Client ID (for real Gmail sign-in)</label>
+        <input id="googleClientIdInput" type="text" placeholder="xxxx.apps.googleusercontent.com" />
+        <p class="pricing-sub">Free from Google Cloud Console → APIs &amp; Services → Credentials → OAuth client ID (Web application; add this site's origin as authorized). Without it, use the clearly-labeled Demo Gmail sign-in in Account. No password is ever stored.</p>
+      </section>
       <div style="margin-top: 14px; display: flex; justify-content: space-between; gap: 8px;">
         <button id="clearAllBtn" class="btn btn-danger btn-sm">Clear all local data</button>
         <button id="saveSettingsBtn" class="btn btn-primary">Save settings</button>
@@ -325,6 +366,13 @@
         </div>
       </div>
       <div id="acctPlan" class="acct-plan">Plan: Starter (free)</div>
+      <div id="acctAuthStatus" class="acct-email" style="margin-top: 8px;">Not signed in</div>
+      <div id="googleBtnWrap" style="margin-top: 10px;"></div>
+      <div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap;">
+        <button id="googleSignInBtn" class="btn btn-sm">Sign in with Google</button>
+        <button id="demoSignInBtn" class="btn btn-sm">Demo Gmail sign-in</button>
+        <button id="signOutBtn" class="btn btn-sm btn-danger" style="display: none;">Sign out</button>
+      </div>
       <label class="tool-check" style="margin-top: 10px;"><input id="acctUnlockToggle" type="checkbox" /> Test unlock — all plans free (testing)</label>
       <p class="pricing-sub">Vervox accounts are local to this browser — no server, no password. Test unlock grants Max-plan access for evaluation.</p>
       <div style="margin-top: 14px; display: flex; gap: 8px; justify-content: flex-end;">
