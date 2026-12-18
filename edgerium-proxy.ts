@@ -1,6 +1,7 @@
 // Edgerium Local Web Proxy & Reader Server
 // Enables full real-web browsing inside Edgerium by stripping X-Frame-Options/CSP
 // and injecting navigation/reader hooks for Omnibox sync, Split Screen Link-Chain, and Immersive Reader.
+import { readdir, rm } from "node:fs/promises";
 
 const PORT = Number(process.env.EDGERIUM_PORT || 43210);
 
@@ -118,6 +119,43 @@ Bun.serve({
           }
         );
       }
+    }
+
+    // ---- Website hosting: POST HTML code → served at /hosted/<slug>/ (parity with native app) ----
+    const HOSTED_DIR = `${process.env.HOME}/Library/Application Support/Edgerium/hosted`;
+    const slugify = (s: string) =>
+      s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "site";
+    if (url.pathname === "/__host/site" && req.method === "POST") {
+      try {
+        const body = (await req.json()) as { name?: string; html?: string };
+        if (!body.html) return Response.json({ error: "Send JSON {name, html}" }, { status: 400, headers: CORS_HEADERS });
+        const slug = slugify(body.name || "site");
+        await Bun.write(`${HOSTED_DIR}/${slug}/index.html`, body.html);
+        return Response.json({ ok: true, slug, url: `/hosted/${slug}/` }, { headers: CORS_HEADERS });
+      } catch (err: unknown) {
+        return Response.json({ error: err instanceof Error ? err.message : String(err) }, { status: 500, headers: CORS_HEADERS });
+      }
+    }
+    if (url.pathname === "/__host/list") {
+      try {
+        const names = (await readdir(HOSTED_DIR)).sort();
+        return Response.json({ sites: names.map((s) => ({ slug: s, url: `/hosted/${s}/` })) }, { headers: CORS_HEADERS });
+      } catch {
+        return Response.json({ sites: [] }, { headers: CORS_HEADERS });
+      }
+    }
+    if (url.pathname === "/__host/delete") {
+      const slug = slugify(url.searchParams.get("slug") || "");
+      await rm(`${HOSTED_DIR}/${slug}`, { recursive: true, force: true });
+      return Response.json({ ok: true }, { headers: CORS_HEADERS });
+    }
+    if (url.pathname === "/hosted" || url.pathname.startsWith("/hosted/")) {
+      const rel = url.pathname.replace(/^\/hosted\/?/, "") || "index.html";
+      const safe = rel.split("/").filter((p) => p !== ".." && p !== ".").join("/");
+      const target = `${HOSTED_DIR}/${safe.endsWith("/") || safe === "" ? safe + "index.html" : safe}`;
+      const f = Bun.file(target);
+      if (await f.exists()) return new Response(f, { headers: CORS_HEADERS });
+      return new Response("Not Found", { status: 404, headers: CORS_HEADERS });
     }
 
     // Serve static files from workspace root so http://127.0.0.1:43210/edgerium.html works too

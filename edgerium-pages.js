@@ -134,6 +134,16 @@
     return h + '</table></div>';
   }
 
+  function pageHost(S) {
+    var h = '<div class="page-wrap"><h1 style="font-size:22px">🌐 Host a website — in Edgerium</h1><p class="muted" style="margin:6px 0 14px">Paste HTML code, upload an .html file, or use <b>File ▸ Host a Website Folder…</b> in the app menu. Edgerium serves it like a real web server on this machine and opens it in a tab.</p>';
+    h += '<div class="ui-card"><div class="row"><label style="width:110px" class="muted">Site name</label><input id="host-name" type="text" placeholder="my-site" style="flex:1"></div>';
+    h += '<textarea id="host-code" rows="14" spellcheck="false" placeholder="&lt;!DOCTYPE html&gt;&#10;&lt;html&gt;&lt;head&gt;&lt;title&gt;Hello&lt;/title&gt;&lt;style&gt;body{font-family:system-ui}&lt;/style&gt;&lt;/head&gt;&#10;&lt;body&gt;&lt;h1&gt;It works 🎉&lt;/h1&gt;&lt;p&gt;My hosted site, served by Edgerium.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;" style="width:100%;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;user-select:text"></textarea>';
+    h += '<div class="row"><button class="btn-primary" data-act="host-publish">🚀 Publish &amp; open</button><label class="btn-secondary" style="cursor:pointer">📂 Load .html file<input id="host-file" type="file" accept=".html,.htm" class="hidden"></label><button class="btn-secondary" data-act="host-sample">✨ Sample code</button><span class="dim" id="host-status"></span></div></div>';
+    h += '<h3 style="margin:20px 0 8px">📁 My hosted sites</h3><div id="host-list"><p class="dim">Loading…</p></div>';
+    h += '<div class="ui-card" style="margin-top:16px"><b>How hosting works</b><span class="muted" style="font-size:12px">Your code is saved to <code>~/Library/Application Support/Edgerium/hosted/&lt;site&gt;/index.html</code> and served by the app\'s built-in server (same port as this page). Folder hosting serves your chosen folder directly — index.html + css/js/images all work. Localhost only: visible on this Mac, not the public internet.</span></div></div>';
+    return h;
+  }
+
   function pageAbout(S) {
     return '<div class="page-wrap" style="max-width:720px;text-align:center;padding-top:56px"><div style="font-size:52px">◆</div><h1 style="font-size:26px;margin:10px 0">Edgerium 1.0</h1><p class="muted">The best of Edge × Chromium in one browser.</p><div class="card-grid" style="margin-top:22px;text-align:left">' +
       '<div class="ui-card"><b>From Edge ◆</b><span class="dim">Vertical tabs • Split screen • Sleeping tabs • Efficiency • Workspaces • Sidebar Copilot • Collections • Immersive Reader • Web Capture • Drop</span></div>' +
@@ -142,6 +152,6 @@
       '<p class="dim" style="margin-top:18px">Engine: Chromium-class rendering via iframe + local proxy • Shell: HTML/CSS/JS • Data: localStorage only</p></div>';
   }
 
-  window.EdgeriumPages = { esc, pageNewTab, pageFlags, pageExtensions, pageSettings, pageHistory, pageDownloads, pageBookmarks, pageTasks, pageShortcuts, pageAbout,
+  window.EdgeriumPages = { esc, pageNewTab, pageFlags, pageExtensions, pageSettings, pageHistory, pageDownloads, pageBookmarks, pageTasks, pageShortcuts, pageAbout, pageHost,
     isInternal: function (u) { return u && u.indexOf("edgerium://") === 0; } };
 })();

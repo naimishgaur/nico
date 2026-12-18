@@ -37,6 +37,7 @@
   }
   function proxyWrap(url) {
     if (!/^https?:\/\//i.test(url)) return null;
+    if (url.startsWith(location.origin + "/") || url === location.origin) return url; /* hosted sites: served directly, no double-proxy */
     var base = location.protocol === "http:" || location.protocol === "https:" ? location.origin : "http://127.0.0.1:43210";
     return base.replace(/\/$/, "") + "/proxy?url=" + encodeURIComponent(url);
   }
@@ -125,6 +126,7 @@
     if (url.startsWith("edgerium://bookmarks")) return P.pageBookmarks(S);
     if (url.startsWith("edgerium://tasks")) return P.pageTasks(S);
     if (url.startsWith("edgerium://shortcuts")) return P.pageShortcuts();
+    if (url.startsWith("edgerium://host")) { setTimeout(loadHostList, 60); return P.pageHost(S); }
     if (url.startsWith("edgerium://about")) return P.pageAbout(S);
     return '<div class="page-wrap"><h1 style="font-size:20px">◆ ' + esc(url) + '</h1><p class="muted">Unknown internal page. Try edgerium://newtab</p><p><button class="btn-primary" data-nav="edgerium://newtab">New tab</button></p></div>';
   }
@@ -330,7 +332,7 @@
     pop.innerHTML = '<b style="display:block;margin-bottom:6px">⋯ Menu</b>' +
       item("＋", "New tab", "newtab") + item("◫", "Split screen", "split") + item("⧉", "Vertical tabs", "vtabs") + item("📖", "Immersive Reader", "reader") + item("✂️", "Web Capture", "capture") +
       item("🗂️", "Collections", "collections") + item("🕘", "History", "history") + item("⭐", "Bookmarks", "bookmarks") + item("⬇️", "Downloads", "downloads") +
-      item("🧪", "Task manager", "tasks") + item("🧩", "Extensions", "extensions") + item("⚙️", "Flags", "flags") + item("⚙️", "Settings", "settings") + item("</>", "DevTools (F12)", "devtools");
+      item("🌐", "Host a website / HTML code", "host") + item("🧪", "Task manager", "tasks") + item("🧩", "Extensions", "extensions") + item("⚙️", "Flags", "flags") + item("⚙️", "Settings", "settings") + item("</>", "DevTools (F12)", "devtools");
     var r = $("#menu-btn").getBoundingClientRect(); pop.style.left = (r.right - 280) + "px"; pop.style.top = (r.bottom + 6) + "px"; pop.classList.add("open");
     pop.querySelectorAll("[data-menu-act]").forEach(b => b.onclick = () => { closePops(); var a = b.dataset.menuAct; if (a === "newtab") newTab(); else if (a === "split") setFlag("split-screen", !flagOn("split-screen")); else if (a === "vtabs") setFlag("vertical-tabs", !flagOn("vertical-tabs")); else if (a === "reader") openReader(true); else if (a === "capture") openCapture(true); else if (a === "devtools") { S.devtoolsOpen = !S.devtoolsOpen; save(); renderDevtools(); } else if (a === "collections" || a === "history" || a === "downloads") { S.sidebarPanel = a; save(); renderSidebar(); } else go("edgerium://" + a); });
   }
@@ -340,6 +342,33 @@
     var r = $("#workspace-btn").getBoundingClientRect(); pop.style.left = r.left + "px"; pop.style.top = (r.bottom + 6) + "px"; pop.classList.add("open");
     pop.querySelectorAll("[data-ws]").forEach(b => b.onclick = () => { S.activeWorkspaceId = b.dataset.ws; var first = wsTabs()[0]; if (first) S.activeTabId = first.id; save(); closePops(); renderAll(); });
     var nw = $("#ws-new"); if (nw) nw.onclick = () => { var n = prompt("Workspace name?", "New workspace"); if (!n) return; var colors = ["#3b82f6", "#10b981", "#f59e0b", "#ec4899", "#8b5cf6"]; var w = { id: D.uid("ws"), name: n, color: colors[S.workspaces.length % colors.length], icon: "●" }; S.workspaces.push(w); S.activeWorkspaceId = w.id; newTab(); closePops(); };
+  }
+
+  /* ---------- Website hosting (edgerium://host) ---------- */
+  function hostOrigin() { return (location.protocol === "http:" || location.protocol === "https:") ? location.origin : "http://127.0.0.1:43210"; }
+  function loadHostList() {
+    var el = $("#host-list"); if (!el) return;
+    fetch(hostOrigin() + "/__host/list").then(r => r.json()).then(j => {
+      if (!j.sites || !j.sites.length) { el.innerHTML = '<p class="dim">No sites hosted yet — paste code above and hit Publish 🚀</p>'; return; }
+      el.innerHTML = '<div class="col">' + j.sites.map(s => '<div class="ui-card row"><span>🌐</span><span style="flex:1"><b>' + esc(s.slug) + '</b><br><span class="dim">' + esc(hostOrigin() + s.url) + '</span></span><button class="btn-primary" data-host-open="' + esc(s.url) + '">Open</button><button class="btn-secondary" data-host-del="' + esc(s.slug) + '">Delete</button></div>').join("") + '</div>';
+      el.querySelectorAll("[data-host-open]").forEach(b => b.onclick = () => newTab(hostOrigin() + b.dataset.hostOpen));
+      el.querySelectorAll("[data-host-del]").forEach(b => b.onclick = () => { fetch(hostOrigin() + "/__host/delete?slug=" + encodeURIComponent(b.dataset.hostDel)).then(() => { toast("🗑️ Deleted " + b.dataset.hostDel); loadHostList(); }); });
+    }).catch(() => { el.innerHTML = '<p class="dim">Hosting server unreachable — open Edgerium via the app (Edgerium.app) or <code>bun edgerium-proxy.ts</code>.</p>'; });
+  }
+  function publishHost() {
+    var nameEl = $("#host-name"), codeEl = $("#host-code"), st = $("#host-status");
+    var name = (nameEl && nameEl.value || "my-site").trim() || "my-site";
+    var html = codeEl ? codeEl.value : "";
+    if (!html.trim()) { toast("✏️ Paste some HTML code first"); if (st) st.textContent = "Paste code first ↑"; return; }
+    if (st) st.textContent = "Publishing…";
+    fetch(hostOrigin() + "/__host/site", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name, html: html }) })
+      .then(r => r.json()).then(j => {
+        if (!j.ok) throw new Error(j.error || "publish failed");
+        if (st) st.textContent = "✅ Live at " + hostOrigin() + j.url;
+        toast("🌐 Hosted “" + j.slug + "” — opening…");
+        S.downloads.unshift({ id: D.uid("dl"), name: "hosted/" + j.slug + "/index.html", size: (new Blob([html]).size / 1024).toFixed(1) + " KB", state: "hosted", when: "just now" }); save();
+        newTab(hostOrigin() + j.url);
+      }).catch(e => { if (st) st.textContent = "❌ " + e.message; toast("❌ Hosting failed: " + e.message); });
   }
 
   /* ---------- Global render ---------- */
@@ -409,7 +438,7 @@
       var th = e.target.closest("[data-theme-set]"); if (th) { S.theme = th.dataset.themeSet; save(); renderAll(); return; }
       var nl = e.target.closest("[data-ntplayout]"); if (nl) { S.settings.defaultNewTab = nl.dataset.ntplayout; save(); renderAll(); return; }
       var stt = e.target.closest("[data-setting-toggle]"); if (stt) { var k = stt.dataset.settingToggle; S.settings[k] = !S.settings[k]; save(); renderAll(); return; }
-      var act = e.target.closest("[data-act]"); if (act) { if (act.dataset.act === "clear-history") { S.history = []; save(); renderAll(); toast("🕘 History cleared"); } if (act.dataset.act === "reset-all") { if (confirm("Reset Edgerium to factory defaults?")) { localStorage.removeItem(D.LS_KEY); location.reload(); } } return; }
+      var act = e.target.closest("[data-act]"); if (act) { if (act.dataset.act === "clear-history") { S.history = []; save(); renderAll(); toast("🕘 History cleared"); } if (act.dataset.act === "reset-all") { if (confirm("Reset Edgerium to factory defaults?")) { localStorage.removeItem(D.LS_KEY); location.reload(); } } if (act.dataset.act === "host-publish") { publishHost(); } if (act.dataset.act === "host-sample") { var ce = $("#host-code"), ne = $("#host-name"); if (ne && !ne.value) ne.value = "hello-world"; if (ce) ce.value = '<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>Hello from Edgerium</title>\n<style>body{font-family:system-ui;background:#0f172a;color:#f1f5f9;display:grid;place-items:center;height:100vh;margin:0;text-align:center}h1{font-size:42px}button{background:#3b82f6;color:#fff;border:0;padding:10px 18px;border-radius:8px;font-size:16px;cursor:pointer}</style></head>\n<body><div><h1>🎉 It works!</h1><p>This HTML was hosted by Edgerium — no server setup.</p><button onclick="this.textContent=\'Clicked! 🎉\'">Click me</button></div></body></html>'; } return; }
       var kt = e.target.closest("[data-kill-tab]"); if (kt) { closeTab(kt.dataset.killTab); return; }
       var dt = e.target.closest("[data-dt]"); if (dt) { S.devtoolsTab = dt.dataset.dt; save(); renderDevtools(); return; }
       if (e.target.closest("[data-dt-close]")) { S.devtoolsOpen = false; save(); renderDevtools(); return; }
@@ -419,6 +448,11 @@
     });
     document.addEventListener("change", e => {
       if (e.target.matches("[data-setting]")) { S.settings[e.target.dataset.setting] = e.target.value; save(); toast("⚙️ Setting saved"); }
+      if (e.target.id === "host-file" && e.target.files && e.target.files[0]) {
+        var f = e.target.files[0]; var rd = new FileReader();
+        rd.onload = () => { var ce = $("#host-code"), ne = $("#host-name"); if (ce) ce.value = String(rd.result); if (ne && !ne.value) ne.value = f.name.replace(/\.html?$/i, ""); toast("📂 Loaded " + f.name + " — hit Publish 🚀"); };
+        rd.readAsText(f);
+      }
     });
     document.addEventListener("keydown", e => {
       var inField = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName || "");

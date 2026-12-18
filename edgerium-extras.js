@@ -126,6 +126,7 @@
       { icon: "🧩", label: "Extensions", hint: "Chromium", act: { type: "nav", url: "edgerium://extensions" } },
       { icon: "⚙️", label: "Settings", hint: "edgerium://settings", act: { type: "nav", url: "edgerium://settings" } },
       { icon: "⌨️", label: "Keyboard shortcuts", hint: "help", act: { type: "nav", url: "edgerium://shortcuts" } },
+      { icon: "🌐", label: "Host a website / HTML code", hint: "edgerium://host", act: { type: "nav", url: "edgerium://host" } },
     ];
     S.tabs.forEach(function (t) { items.push({ icon: t.fav || "🌐", label: t.title, hint: "tab • " + (window.EdgeriumData.hostOf(t.url)), act: { type: "tab", id: t.id } }); });
     return items;

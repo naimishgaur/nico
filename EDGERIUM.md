@@ -11,6 +11,16 @@ open ~/Applications/Edgerium.app
 
 Native Swift app (`native/EdgeriumApp.swift`): its own window + Dock icon, WKWebView shell, and the proxy server **embedded in the app** (Network framework, :43210) so real browsing works with no terminal/server running. Double-click it in Finder/Spotlight like any app. Rebuild after editing the web files (quit the app first).
 
+## Host any website / HTML code (in the app)
+
+Three ways, all served by Edgerium's built-in server on this Mac (localhost only):
+
+1. **Paste HTML code** — open `edgerium://host` (⋯ menu → *Host a website / HTML code*, or `Ctrl+K` → *Host*), paste code (or *Load .html file*), name it, **Publish & open**. Live instantly at `http://127.0.0.1:43210/hosted/<name>/`, saved to `~/Library/Application Support/Edgerium/hosted/<name>/index.html`. Manage/delete sites on the same page.
+2. **Host an HTML file** — app menu **File ▸ Host an HTML File…** (`⇧⌘H`).
+3. **Host a whole website folder** — **File ▸ Host a Website Folder…** (`⇧⌘O`): pick any folder (index.html + css/js/images); served at `/hosted-root/` with correct MIME types and directory listings. Path traversal (`../`) is blocked. The chosen folder persists across launches.
+
+The same endpoints exist in browser mode (`edgerium-proxy.ts`): `POST /__host/site {name,html}`, `GET /__host/list`, `GET /__host/delete?slug=`, `GET /hosted/*`.
+
 ## Run in a browser instead (real web browsing)
 
 ```sh
