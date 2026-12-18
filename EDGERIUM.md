@@ -2,7 +2,16 @@
 
 A new browser shell combining Microsoft Edge features (◆) with Chromium features (▲), plus fixes neither has.
 
-## Run (real web browsing)
+## Real macOS app (recommended)
+
+```sh
+./build-edgerium-app.sh        # builds Edgerium.app → ~/Applications/Edgerium.app
+open ~/Applications/Edgerium.app
+```
+
+Native Swift app (`native/EdgeriumApp.swift`): its own window + Dock icon, WKWebView shell, and the proxy server **embedded in the app** (Network framework, :43210) so real browsing works with no terminal/server running. Double-click it in Finder/Spotlight like any app. Rebuild after editing the web files (quit the app first).
+
+## Run in a browser instead (real web browsing)
 
 ```sh
 bun edgerium-proxy.ts          # proxy + static server on :43210
