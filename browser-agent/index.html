@@ -265,6 +265,17 @@
       <textarea id="agentMissionsInput" rows="3"></textarea>
       <label class="field-label">Browser tools</label>
       <div id="agentToolsGrid" class="tools-check-grid"></div>
+      <h4>Your custom tools</h4>
+      <p>Add your own tools as JavaScript — the model can then call them like built-ins. Code runs locally in your browser with <code>args</code> (the tool arguments) and <code>fetch</code> available; return a string or JSON-able value.</p>
+      <div id="customToolList" class="custom-tool-list"></div>
+      <div class="custom-tool-form">
+        <input id="customToolNameInput" type="text" placeholder="Tool name, e.g. weatherNow" autocomplete="off" />
+        <input id="customToolDescInput" type="text" placeholder="Description the model reads, e.g. Get current weather for a city" autocomplete="off" />
+        <input id="customToolParamsInput" type="text" placeholder='Parameters JSON, e.g. {"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}' autocomplete="off" />
+        <textarea id="customToolCodeInput" rows="4" placeholder="Code (function body). Example: const r = await fetch(&quot;https://api.example.com/?city=&quot; + encodeURIComponent(args.city)); return await r.text();"></textarea>
+        <button id="addCustomToolBtn" type="button">Add custom tool</button>
+        <span id="customToolStatus"></span>
+      </div>
       <div style="margin-top: 16px; display: flex; justify-content: space-between; gap: 8px;">
         <button id="deleteAgentBtn" class="btn btn-danger btn-sm">Delete custom</button>
         <div style="display: flex; gap: 8px;">

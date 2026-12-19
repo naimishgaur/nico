@@ -239,7 +239,13 @@ export async function runAgentLoop({ agent, history, userPrompt, llm, toolbox, s
     if (signal?.aborted) break;
     onStepStart({ step, maxSteps: agent.maxSteps });
     const systemPrompt = buildSystemPrompt(agent, toolbox);
-    const messages = [{ role: "system", content: systemPrompt }, ...history];
+    // Window history sent to the model: re-sending the full history every step
+    // makes prefill grow quadratically — the dominant cost of local inference.
+    const windowedHistory = history.slice(-16).map((m) => ({
+      role: m.role,
+      content: typeof m.content === "string" && m.content.length > 4000 ? m.content.slice(0, 4000) + "\n…[truncated]" : m.content,
+    }));
+    const messages = [{ role: "system", content: systemPrompt }, ...windowedHistory];
     const turnResult = await llm.streamChat({
       messages, tools: openAITools, temperature: agent.temperature, maxTokens: 1400, signal,
       onDelta: ({ fullText }) => {
@@ -275,7 +281,8 @@ export async function runAgentLoop({ agent, history, userPrompt, llm, toolbox, s
       const cappedOutput = serializedOutput.length > 8000 ? serializedOutput.slice(0, 8000) + "...[truncated]" : serializedOutput;
       observationBlocks.push(`<tool_result name="${tc.name}">\n${cappedOutput}\n</tool_result>`);
     }
-    history.push({ role: "user", content: observationBlocks.join("\n\n") + (step === agent.maxSteps - 1 ? "\n\n(Final step remaining: synthesize your answer for the user now.)" : "") });
+    const observationText = observationBlocks.join("\n\n");
+    history.push({ role: "user", content: (observationText.length > 6000 ? observationText.slice(0, 6000) + "\n…[truncated]" : observationText) + (step === agent.maxSteps - 1 ? "\n\n(Final step remaining: synthesize your answer for the user now.)" : "") });
   }
   return { completed: false, steps: agent.maxSteps };
 }

@@ -7,6 +7,10 @@ import {
 
 env.allowLocalModels = false;
 env.useBrowserCache = true;
+// More WASM threads when cross-origin isolation allows (ignored otherwise).
+try {
+  env.backends.onnx.wasm.numThreads = Math.min(8, navigator.hardwareConcurrency || 4);
+} catch { /* keep default thread count */ }
 
 let generator = null;
 let loadedKey = null;

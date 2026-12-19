@@ -1,11 +1,11 @@
-import { BrowserVFS, AgentMemoryStore, AgentTodoStore, BrowserToolbox, TOOL_DEFINITIONS, STARTER_FILES } from "./tools.js";
+import { BrowserVFS, AgentMemoryStore, AgentTodoStore, BrowserToolbox, TOOL_DEFINITIONS, STARTER_FILES, loadCustomTools, saveCustomTools, validateCustomTool } from "./tools.js";
 import { BrowserLLMRuntime, WEBLLM_MODELS, TRANSFORMERS_MODELS, CLOUD_PRESETS, probeWebGPU } from "./llm.js";
 import { AgentRegistry, sanitizeAgentConfig, encodeAgentToHash, decodeAgentFromHash, runAgentLoop, parseAssistantOutput } from "./agent.js";
 import { PLANS, getPlan, loadPlanId, isModelAllowed, minPlanForModel, PLAN_KEY, isTestUnlocked, setTestUnlocked } from "./plans.js";
 
 const $ = (id) => document.getElementById(id);
 const els = {};
-["gpuBadge","tokRateBadge","backendSelect","webllmControls","webllmModelSelect","transformersControls","tfModelSelect","cloudControls","cloudPresetSelect","cloudBaseUrlInput","cloudModelInput","cloudKeyInput","loadModelBtn","clearCacheBtn","progressWrap","progressFill","progressCaption","engineStatusDot","engineStatusText","agentList","newAgentBtn","activeAgentIcon","activeAgentName","editAgentBtn","shareAgentBtn","resetChatBtn","timeline","promptInput","termToggleBtn","terminalView","termOutput","termInput","termPrompt","termCloseBtn","sendBtn","stopBtn","loopStepLabel","enabledToolsCount","previewFileSelect","refreshPreviewBtn","popoutPreviewBtn","previewFrame","vfsFileList","vfsEditor","newFileBtn","saveFileBtn","previewCurrentFileBtn","downloadFileBtn","deleteFileBtn","resetVfsBtn","todoListContainer","clearTodosBtn","memKeyInput","memValInput","addMemBtn","memoryListContainer","clearMemBtn","manualToolSelect","manualToolArgs","runManualToolBtn","manualToolOutput","workerConsoleLog","clearConsoleBtn","agentModal","modalHeading","closeModalBtn","agentNameInput","agentRoleInput","agentIconInput","agentStepsInput","agentTempInput","agentPromptInput","agentMissionsInput","agentToolsGrid","deleteAgentBtn","templateAgentBtn","exportAgentJsonBtn","saveAgentBtn","toast","sidebar","sideCollapseBtn","sideExpandBtn","newChatBtn","chatList","deleteChatBtn","plansBtn","planBadge","pricingModal","planCardsGrid","closePricingBtn","settingsBtn","accountBtn","accountBadge","settingsModal","accountModal","closeSettingsBtn","closeAccountBtn","setNameInput","setEmailInput","setStepsInput","setUnlockToggle","saveSettingsBtn","clearAllBtn","acctAvatar","acctName","acctEmail","acctPlan","acctUnlockToggle","acctManageBtn","acctEditBtn","themeSelect","setTempInput","customInstructionsInput","notifToggle","testNotifBtn","voiceInputToggle","voiceReplyToggle","exportDataBtn","resetSettingsBtn","googleClientIdInput","googleBtnWrap","googleSignInBtn","demoSignInBtn","signOutBtn","acctAuthStatus","micBtn","topModelSelect","canvasToggleBtn","canvasCloseBtn"].forEach((id) => { els[id] = $(id); });
+["gpuBadge","tokRateBadge","backendSelect","webllmControls","webllmModelSelect","transformersControls","tfModelSelect","cloudControls","cloudPresetSelect","cloudBaseUrlInput","cloudModelInput","cloudKeyInput","loadModelBtn","clearCacheBtn","progressWrap","progressFill","progressCaption","engineStatusDot","engineStatusText","agentList","newAgentBtn","activeAgentIcon","activeAgentName","editAgentBtn","shareAgentBtn","resetChatBtn","timeline","promptInput","termToggleBtn","terminalView","termOutput","termInput","termPrompt","termCloseBtn","sendBtn","stopBtn","loopStepLabel","enabledToolsCount","previewFileSelect","refreshPreviewBtn","popoutPreviewBtn","previewFrame","vfsFileList","vfsEditor","newFileBtn","saveFileBtn","previewCurrentFileBtn","downloadFileBtn","deleteFileBtn","resetVfsBtn","todoListContainer","clearTodosBtn","memKeyInput","memValInput","addMemBtn","memoryListContainer","clearMemBtn","manualToolSelect","manualToolArgs","runManualToolBtn","manualToolOutput","workerConsoleLog","clearConsoleBtn","agentModal","modalHeading","closeModalBtn","agentNameInput","agentRoleInput","agentIconInput","agentStepsInput","agentTempInput","agentPromptInput","agentMissionsInput","agentToolsGrid","deleteAgentBtn","templateAgentBtn","exportAgentJsonBtn","saveAgentBtn","toast","sidebar","sideCollapseBtn","sideExpandBtn","newChatBtn","chatList","deleteChatBtn","plansBtn","planBadge","pricingModal","planCardsGrid","closePricingBtn","settingsBtn","accountBtn","accountBadge","settingsModal","accountModal","closeSettingsBtn","closeAccountBtn","setNameInput","setEmailInput","setStepsInput","setUnlockToggle","saveSettingsBtn","clearAllBtn","acctAvatar","acctName","acctEmail","acctPlan","acctUnlockToggle","acctManageBtn","acctEditBtn","themeSelect","setTempInput","customInstructionsInput","notifToggle","testNotifBtn","voiceInputToggle","voiceReplyToggle","exportDataBtn","resetSettingsBtn","googleClientIdInput","googleBtnWrap","googleSignInBtn","demoSignInBtn","signOutBtn","acctAuthStatus","micBtn","topModelSelect","canvasToggleBtn","canvasCloseBtn","customToolNameInput","customToolDescInput","customToolParamsInput","customToolCodeInput","addCustomToolBtn","customToolList","customToolStatus"].forEach((id) => { els[id] = $(id); });
 
 let toastTimer = null;
 function toast(msg) {
@@ -1085,7 +1085,7 @@ function openAgentModal(agent = null) {
   els.agentPromptInput.value = agent?.systemPrompt || "";
   els.agentMissionsInput.value = (agent?.missions || []).join("\n");
   els.agentToolsGrid.innerHTML = "";
-  for (const t of TOOL_DEFINITIONS) {
+  for (const t of toolbox.getDefinitions()) {
     const label = document.createElement("label");
     label.className = "tool-check";
     const checked = !agent || agent.tools.includes(t.name) ? "checked" : "";
@@ -1107,6 +1107,79 @@ els.deleteAgentBtn.addEventListener("click", () => {
   selectAgent(remaining[0]?.id || null);
   toast("Custom agent deleted");
 });
+function renderCustomToolList() {
+  const list = loadCustomTools();
+  els.customToolList.innerHTML = "";
+  if (!list.length) {
+    const empty = document.createElement("div");
+    empty.textContent = "No custom tools yet.";
+    els.customToolList.appendChild(empty);
+    return;
+  }
+  for (const t of list) {
+    const row = document.createElement("div");
+    row.className = "custom-tool-row";
+    const label = document.createElement("span");
+    const strong = document.createElement("strong");
+    strong.textContent = t.name;
+    label.appendChild(strong);
+    label.appendChild(document.createTextNode(` — ${t.description || ""}`));
+    const del = document.createElement("button");
+    del.type = "button";
+    del.textContent = "Delete";
+    del.dataset.del = t.name;
+    row.append(label, del);
+    els.customToolList.appendChild(row);
+  }
+}
+
+renderCustomToolList();
+
+els.addCustomToolBtn.addEventListener("click", () => {
+  let parameters = {};
+  try {
+    parameters = JSON.parse(els.customToolParamsInput.value.trim() || "{}");
+  } catch {
+    els.customToolStatus.textContent = "Parameters must be valid JSON.";
+    return;
+  }
+  const tool = {
+    name: els.customToolNameInput.value.trim(),
+    description: els.customToolDescInput.value.trim(),
+    parameters,
+    code: els.customToolCodeInput.value,
+  };
+  const err = validateCustomTool(tool);
+  if (err) {
+    els.customToolStatus.textContent = err;
+    return;
+  }
+  const list = loadCustomTools();
+  list.push(tool);
+  saveCustomTools(list);
+  const label = document.createElement("label");
+  label.className = "tool-check";
+  label.innerHTML = `<input type="checkbox" data-tool="${tool.name}" checked /> ${tool.name}`;
+  label.title = tool.description;
+  els.agentToolsGrid.appendChild(label);
+  renderCustomToolList();
+  els.customToolStatus.textContent = `Added "${tool.name}" — ticked above; save the agent to use it.`;
+  els.customToolNameInput.value = "";
+  els.customToolDescInput.value = "";
+  els.customToolParamsInput.value = "";
+  els.customToolCodeInput.value = "";
+});
+
+els.customToolList.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-del]");
+  if (!btn) return;
+  const name = btn.dataset.del;
+  saveCustomTools(loadCustomTools().filter((t) => t.name !== name));
+  renderCustomToolList();
+  els.agentToolsGrid.querySelector(`input[data-tool="${name}"]`)?.closest("label")?.remove();
+  els.customToolStatus.textContent = `Removed "${name}".`;
+});
+
 els.saveAgentBtn.addEventListener("click", () => {
   const checkedTools = [...els.agentToolsGrid.querySelectorAll("input[data-tool]:checked")].map((i) => i.dataset.tool);
   const saved = registry.upsert(sanitizeAgentConfig({

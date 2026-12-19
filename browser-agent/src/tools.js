@@ -634,6 +634,49 @@ export const TOOL_DEFINITIONS = [
   },
 ];
 
+// ---------- User-defined custom tools ----------
+// Stored in localStorage. Code is a function body receiving `args`, with
+// `fetch` available; it runs locally in this page (same trust as devtools).
+const CUSTOM_TOOLS_KEY = "vervox_custom_tools_v1";
+
+export function loadCustomTools() {
+  try {
+    const raw = localStorage.getItem(CUSTOM_TOOLS_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list.filter((t) => t && typeof t.name === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomTools(list) {
+  localStorage.setItem(CUSTOM_TOOLS_KEY, JSON.stringify(list));
+}
+
+function customToolDefinition(t) {
+  return {
+    name: t.name,
+    description: t.description || "",
+    parameters: t.parameters && typeof t.parameters === "object" ? t.parameters : { type: "object", properties: {} },
+  };
+}
+
+export function validateCustomTool(tool, existing = loadCustomTools()) {
+  if (!/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/.test(tool.name || "")) return "Name must start with a letter and contain only letters, digits, underscores.";
+  if (TOOL_DEFINITIONS.some((t) => t.name === tool.name)) return "That name collides with a built-in tool.";
+  if (existing.some((t) => t.name === tool.name)) return "A custom tool with that name already exists.";
+  if (!tool.code || !tool.code.trim()) return "Code is empty.";
+  return null;
+}
+
+async function runCustomTool(tool, args) {
+  const runner = new Function("args", "fetch", `"use strict";\nreturn (async () => {\n${tool.code}\n})();`);
+  const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("Custom tool timed out after 30s")), 30000));
+  const result = await Promise.race([runner(args, window.fetch.bind(window)), timeout]);
+  if (typeof result === "string") return result.slice(0, 8000);
+  return JSON.stringify(result ?? null).slice(0, 8000);
+}
+
 export class BrowserToolbox {
   constructor({ vfs, memory, todos, onPreview, onSandboxLog }) {
     this.vfs = vfs;
@@ -644,9 +687,10 @@ export class BrowserToolbox {
   }
 
   getDefinitions(enabledNames = null) {
-    if (!enabledNames) return TOOL_DEFINITIONS;
+    const all = [...TOOL_DEFINITIONS, ...loadCustomTools().map(customToolDefinition)];
+    if (!enabledNames) return all;
     const set = new Set(enabledNames);
-    return TOOL_DEFINITIONS.filter((t) => set.has(t.name));
+    return all.filter((t) => set.has(t.name));
   }
 
   toOpenAITools(enabledNames = null) {
@@ -664,6 +708,9 @@ export class BrowserToolbox {
     if (enabledNames && !enabledNames.includes(name)) {
       throw new Error(`Tool "${name}" is disabled for the active agent.`);
     }
+
+    const custom = loadCustomTools().find((t) => t.name === name);
+    if (custom) return runCustomTool(custom, args);
 
     switch (name) {
       case "vfs_list": {

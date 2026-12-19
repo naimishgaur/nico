@@ -262,3 +262,10 @@ body.canvas-open .canvas { width: 430px; border-left-color: #111; }
   .settings-nav-btn { flex: 0 0 auto; }
   table { display: block; overflow-x: auto; max-width: 100%; }
 }
+
+/* Custom tools manager (agent modal) */
+.custom-tool-list { display: grid; gap: 6px; margin: 8px 0; }
+.custom-tool-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+.custom-tool-row button { padding: 4px 10px; }
+.custom-tool-form { display: grid; gap: 8px; margin-top: 8px; }
+.custom-tool-form textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
