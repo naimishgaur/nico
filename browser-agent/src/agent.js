@@ -247,7 +247,7 @@ export async function runAgentLoop({ agent, history, userPrompt, llm, toolbox, s
     }));
     const messages = [{ role: "system", content: systemPrompt }, ...windowedHistory];
     const turnResult = await llm.streamChat({
-      messages, tools: openAITools, temperature: agent.temperature, maxTokens: 1400, signal,
+      messages, tools: openAITools, temperature: agent.temperature, maxTokens: 1024, signal,
       onDelta: ({ fullText }) => {
         const parsed = parseAssistantOutput(fullText, agent.tools);
         onAssistantStream({ step, thought: parsed.thought, visibleText: parsed.visibleText, pendingToolCall: parsed.pendingToolCall });
@@ -268,8 +268,9 @@ export async function runAgentLoop({ agent, history, userPrompt, llm, toolbox, s
     const serializedCalls = mergedToolCalls.map((tc) => `<tool_call>\n${JSON.stringify({ name: tc.name, arguments: tc.arguments })}\n</tool_call>`).join("\n");
     history.push({ role: "assistant", content: [parsed.visibleText, serializedCalls].filter(Boolean).join("\n\n") });
     const observationBlocks = [];
-    for (const tc of mergedToolCalls) {
-      if (signal?.aborted) break;
+    // Execute independent tool calls concurrently (order preserved in results).
+    const toolResults = await Promise.all(mergedToolCalls.map(async (tc) => {
+      if (signal?.aborted) return `<tool_result name="${tc.name}">\n{"error":"aborted"}\n</tool_result>`;
       const t0 = performance.now();
       onToolStart({ step, toolCall: tc });
       let outputObj, isError = false;
@@ -279,8 +280,9 @@ export async function runAgentLoop({ agent, history, userPrompt, llm, toolbox, s
       onToolEnd({ step, toolCall: tc, output: outputObj, isError, durationMs });
       const serializedOutput = JSON.stringify(outputObj);
       const cappedOutput = serializedOutput.length > 8000 ? serializedOutput.slice(0, 8000) + "...[truncated]" : serializedOutput;
-      observationBlocks.push(`<tool_result name="${tc.name}">\n${cappedOutput}\n</tool_result>`);
-    }
+      return `<tool_result name="${tc.name}">\n${cappedOutput}\n</tool_result>`;
+    }));
+    observationBlocks.push(...toolResults);
     const observationText = observationBlocks.join("\n\n");
     history.push({ role: "user", content: (observationText.length > 6000 ? observationText.slice(0, 6000) + "\n…[truncated]" : observationText) + (step === agent.maxSteps - 1 ? "\n\n(Final step remaining: synthesize your answer for the user now.)" : "") });
   }

@@ -641,6 +641,11 @@ export class BrowserLLMRuntime {
       if (tools && tools.length > 0) {
         body.tools = tools;
       }
+      // Route to the fastest available provider replica (OpenRouter only;
+      // other providers ignore/reject unknown fields, so gate on baseUrl).
+      if ((s.cloudBaseUrl || "").includes("openrouter.ai")) {
+        body.provider = { sort: "throughput" };
+      }
 
       const resp = await fetch(`${baseUrl}/chat/completions`, {
         method: "POST",
