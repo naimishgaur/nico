@@ -81,11 +81,7 @@ const llm = new BrowserLLMRuntime({
 
 // ---------- Unified top model picker ----------
 function topPickerOptions() {
-  const opts = [];
-  for (const m of WEBLLM_MODELS) opts.push(planGatedOption(`webllm::${m.id}`, `${m.label} · WebGPU`));
-  for (const m of TRANSFORMERS_MODELS) opts.push(planGatedOption(`transformers::${m.id}`, `${m.label} · CPU`));
-  for (const [k, p] of Object.entries(CLOUD_PRESETS)) opts.push({ value: `cloud::${k}`, label: `${p.label} · API`, locked: false });
-  return opts;
+  return Object.entries(CLOUD_PRESETS).map(([k, p]) => ({ value: `cloud::${k}`, label: `${p.label} · API`, locked: false }));
 }
 function planGatedOption(value, label) {
   if (isModelAllowed(planId, value)) return { value, label, locked: false };
@@ -93,10 +89,10 @@ function planGatedOption(value, label) {
   return { value, label: `🔒 ${label} · ${need ? need.name : ""}`, locked: true };
 }
 function currentPickerValue() {
-  const s = llm.settings;
-  return s.backend === "cloud" ? `cloud::${s.cloudPreset}` : `${s.backend}::${s.backend === "webllm" ? s.webllmModel : s.transformersModel}`;
+  return `cloud::${llm.settings.cloudPreset}`;
 }
 function enforcePlanModel() {
+  return false; // server (cloud) models are not plan-gated
   if (isModelAllowed(planId, currentPickerValue())) return false;
   const first = getPlan(planId).models[0];
   const sep = first.indexOf("::");
@@ -390,22 +386,14 @@ function syncTopPicker() {
   if ([...els.topModelSelect.options].some((o) => o.value === val)) els.topModelSelect.value = val;
 }
 els.topModelSelect.addEventListener("change", () => {
-  const [backend, rest] = String(els.topModelSelect.value).split("::");
-  if (backend === "cloud") {
-    const preset = CLOUD_PRESETS[rest] ? rest : "openrouter";
-    const p = CLOUD_PRESETS[preset];
-    llm.saveSettings({ backend: "cloud", cloudPreset: preset, cloudBaseUrl: p.baseUrl, cloudModel: p.defaultModel, cloudProtocol: p.protocol });
-    els.cloudPresetSelect.value = preset;
-    els.cloudBaseUrlInput.value = p.baseUrl;
-    els.cloudModelInput.value = p.defaultModel;
-  } else if (backend === "webllm") {
-    llm.saveSettings({ backend, webllmModel: rest });
-    els.webllmModelSelect.value = rest;
-  } else {
-    llm.saveSettings({ backend, transformersModel: rest });
-    els.tfModelSelect.value = rest;
-  }
-  els.backendSelect.value = backend;
+  const [, rest] = String(els.topModelSelect.value).split("::");
+  const preset = CLOUD_PRESETS[rest] ? rest : "openrouter";
+  const p = CLOUD_PRESETS[preset];
+  llm.saveSettings({ backend: "cloud", cloudPreset: preset, cloudBaseUrl: p.baseUrl, cloudModel: p.defaultModel, cloudProtocol: p.protocol });
+  els.cloudPresetSelect.value = preset;
+  els.cloudBaseUrlInput.value = p.baseUrl;
+  els.cloudModelInput.value = p.defaultModel;
+  els.backendSelect.value = "cloud";
   syncBackendVisibility();
 });
 
@@ -1255,12 +1243,6 @@ async function init() {
     const gpu = await probeWebGPU();
     els.gpuBadge.textContent = gpu.supported ? `WebGPU ✓ ${gpu.hasF16 ? "f16" : "f32"}` : "No WebGPU";
     els.gpuBadge.classList.toggle("ok", gpu.supported);
-    if (!gpu.supported && llm.settings.backend === "webllm") {
-      llm.saveSettings({ backend: "transformers" });
-      els.backendSelect.value = "transformers";
-      syncBackendVisibility();
-      syncTopPicker();
-    }
   } catch {
     els.gpuBadge.textContent = "GPU probe failed";
   }

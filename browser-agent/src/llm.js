@@ -134,6 +134,13 @@ export const TRANSFORMERS_MODELS = [
 ];
 
 export const CLOUD_PRESETS = {
+  pollinations: {
+    label: "Pollinations — free, no key (their server)",
+    baseUrl: "https://text.pollinations.ai/openai",
+    defaultModel: "openai-fast",
+    protocol: "openai",
+    needsKey: false,
+  },
   openrouter: {
     label: "OpenRouter (Browser CORS)",
     baseUrl: "https://openrouter.ai/api/v1",
@@ -216,7 +223,7 @@ export class BrowserLLMRuntime {
 
   _loadSettings() {
     const defaults = {
-      backend: "webllm", // "webllm" | "transformers" | "cloud"
+      backend: "cloud", // server-side inference only (local backends no longer offered)
       webllmModel: WEBLLM_MODELS[0].id,
       transformersModel: TRANSFORMERS_MODELS[0].id,
       transformersDevice: "wasm",
@@ -229,7 +236,18 @@ export class BrowserLLMRuntime {
     try {
       const raw = localStorage.getItem(LLM_SETTINGS_KEY);
       if (raw) {
-        return { ...defaults, ...JSON.parse(raw) };
+        const merged = { ...defaults, ...JSON.parse(raw) };
+        // Server-side inference only: migrate any saved local backend to cloud.
+        if (merged.backend !== "cloud") {
+          merged.backend = "cloud";
+          if (!merged.cloudApiKey) {
+            merged.cloudPreset = "openrouter";
+            merged.cloudBaseUrl = CLOUD_PRESETS.openrouter.baseUrl;
+            merged.cloudModel = CLOUD_PRESETS.openrouter.defaultModel;
+            merged.cloudProtocol = "openai";
+          }
+        }
+        return merged;
       }
     } catch {
       // Ignore
