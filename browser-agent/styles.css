@@ -236,11 +236,29 @@ body.canvas-open .canvas { width: 430px; border-left-color: #111; }
 
 @media (max-width: 900px) {
   html, body { overflow: auto; }
-  .app { flex-direction: column; height: auto; min-height: 100vh; }
-  .side { width: 100%; border-right: none; border-bottom: 1px solid #111; }
+  .app { height: 100vh; height: 100dvh; }
+  .side { position: fixed; top: 0; left: 0; bottom: 0; width: min(84vw, 300px); z-index: 40; border-right: 1px solid #111; transform: translateX(-105%); transition: transform .2s ease; box-shadow: 0 0 44px rgba(0, 0, 0, .55); }
+  .side:not(.hidden) { transform: translateX(0); }
+  .side.hidden { display: flex; }
   body.canvas-open .canvas { width: 100%; }
   .canvas-head, .tab-panel { min-width: 0; }
   .suggestion-grid { grid-template-columns: 1fr; }
   .model-picker { max-width: 150px; }
   .msg-user { max-width: 90%; }
+}
+
+@media (max-width: 640px) {
+  .modal { padding: 10px; }
+  .modal-card { max-height: 92dvh; border-radius: 14px; padding: 16px; }
+  .modal-grid { grid-template-columns: 1fr; }
+  .plans-grid, .pricing-grid { grid-template-columns: 1fr; }
+  select, input[type="text"], input[type="password"], input[type="number"], textarea { font-size: 16px; }
+  .composer-zone { padding: 0 8px 8px; }
+  .composer { border-radius: 22px; padding: 10px 6px 6px 14px; }
+  .chat-header { padding: 8px 10px; gap: 6px; }
+  .chat-header > * { min-width: 0; }
+  .btn, .icon-btn { min-height: 38px; }
+  .settings-nav { flex-wrap: nowrap; overflow-x: auto; }
+  .settings-nav-btn { flex: 0 0 auto; }
+  table { display: block; overflow-x: auto; max-width: 100%; }
 }

@@ -901,6 +901,10 @@ els.sideExpandBtn.addEventListener("click", () => {
   els.sidebar.classList.remove("hidden");
   els.sideExpandBtn.style.display = "none";
 });
+if (matchMedia("(max-width: 900px)").matches) {
+  els.sidebar.classList.add("hidden");
+  els.sideExpandBtn.style.display = "";
+}
 function openCanvas() { document.body.classList.add("canvas-open"); }
 function closeCanvas() { document.body.classList.remove("canvas-open"); }
 els.canvasToggleBtn.addEventListener("click", () => document.body.classList.toggle("canvas-open"));
