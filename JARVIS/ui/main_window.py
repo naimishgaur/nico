@@ -60,6 +60,7 @@ class MainWindow(QWidget):
         self.assistant = app.assistant
         self.settings = app.settings
         self._busy = False
+        self._force_quit = False
         self._recorder: Recorder | None = None
         self._recording = False
         self._wake: WakeWordListener | None = None
@@ -389,7 +390,7 @@ class MainWindow(QWidget):
         menu.addAction("Quick command", lambda: self.quick_bar.show_top_right())
         menu.addAction("Show JARVIS HUD", lambda: (self.show(), self.raise_()))
         menu.addSeparator()
-        menu.addAction("Quit JARVIS", self.close)
+        menu.addAction("Quit JARVIS", self._quit_app)
         self.tray.setContextMenu(menu)
         self.tray.activated.connect(
             lambda reason: reason == QSystemTrayIcon.DoubleClick and self.quick_bar.show_top_right()
@@ -631,7 +632,19 @@ class MainWindow(QWidget):
             self.provider_pill.setText(f"{label} {self.assistant.provider.model}"[:30])
             self.provider_pill.setObjectName("pillOk")
 
+    def _quit_app(self) -> None:
+        self._force_quit = True
+        self.close()
+
     def closeEvent(self, event) -> None:  # noqa: N802
+        # Close-to-tray: an assistant should stay resident (wake word, tray, quick
+        # bar) after its window closes. Real quit only via tray menu / Cmd-Q.
+        if not self._force_quit and getattr(self, "tray", None) is not None:
+            if hasattr(self, "quick_bar"):
+                self.quick_bar.hide()
+            self.hide()
+            event.ignore()
+            return
         if hasattr(self, "quick_bar"):
             self.quick_bar.close()
         if self._wake is not None:

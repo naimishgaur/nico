@@ -106,5 +106,29 @@ class QuickBarTest(unittest.TestCase):
             app.close()
 
 
+class CloseToTrayTest(unittest.TestCase):
+    def test_close_hides_to_tray_unless_force_quit(self):
+        from types import SimpleNamespace
+
+        from PySide6.QtGui import QCloseEvent
+        from PySide6.QtWidgets import QApplication
+
+        from ui.main_window import MainWindow
+
+        _qt = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_app(Settings(root=Path(tmp), gemini_api_key=""))
+            app.assistant.speak_replies = False
+            window = MainWindow(app)
+            window.tray = SimpleNamespace()  # fake tray presence
+            window.show()
+            ev = QCloseEvent()
+            window.closeEvent(ev)
+            self.assertFalse(ev.isAccepted())
+            self.assertFalse(window.isVisible())
+            window._quit_app()  # force-quit path cleans up and closes
+            app.close()
+
+
 if __name__ == "__main__":
     unittest.main()
