@@ -81,3 +81,9 @@ QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid #0e4a66; bor
 QCheckBox::indicator:checked { background: #00c8ff; }
 
 QDialog, QMessageBox { background: #05070d; }
+
+#quickBar {
+    background: #04121f; border: 2px solid #00c8ff; border-radius: 12px;
+}
+#quickState { color: #7fe3ff; font-size: 11px; font-weight: 700; letter-spacing: 2px; }
+#quickReply { color: #bfe6ff; font-size: 12px; padding: 2px 0; }

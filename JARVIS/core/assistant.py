@@ -24,12 +24,14 @@ class Assistant:
         conversation: Conversation,
         tts: MacSayTTS,
         bus: EventBus | None = None,
+        daily=None,
     ):
         self.provider = provider
         self.registry = registry
         self.memory = memory
         self.conversation = conversation
         self.tts = tts
+        self.daily = daily
         self.bus = bus or EventBus()
         # callbacks (set by UI): on_delta(text_so_far), on_tool(name,args,result)
         self.on_delta: Callable[[str], None] | None = None
@@ -62,7 +64,12 @@ class Assistant:
         try:
             contents = self.conversation.to_gemini_contents()
             # Last user message is in contents; provider streams from history.
-            for event in self.provider.stream_reply(contents, self._dispatch, extra_system=self.memory.context_block()):
+            extra = self.memory.context_block()
+            if self.daily is not None:
+                recent_daily = self.daily.recent(days=2, max_chars=1200)
+                if recent_daily.strip():
+                    extra += f"\nRecent daily notes (background context):\n{recent_daily}"
+            for event in self.provider.stream_reply(contents, self._dispatch, extra_system=extra):
                 if event[0] == "text":
                     reply_parts.append(event[1])
                     if self.on_delta:
@@ -72,6 +79,8 @@ class Assistant:
                     if self.on_tool:
                         self.on_tool(name, args, result)
                     self.bus.publish("tool_executed", name, args, result)
+                    if self.daily is not None:
+                        self.daily.append(f"ran {name} -> {'ok' if result.get('ok') else 'failed'}", kind="action")
             reply = "".join(reply_parts).strip()
         except ProviderError as err:
             self.bus.set_state(AssistantState.OFFLINE if err.kind == "network" else AssistantState.ERROR)
@@ -92,6 +101,8 @@ class Assistant:
 
         if not reply:
             reply = "I am here, Sir. How may I assist?"
+        if self.daily is not None:
+            self.daily.log_turn(text, reply)
         self.conversation.add("assistant", reply)
         if self.speak_replies:
             self._speak(reply)

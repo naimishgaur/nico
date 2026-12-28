@@ -44,6 +44,11 @@ models at connection-check time. Override with `GEMINI_MODEL=` in `.env`.
 | Vision | OpenCV capture → Gemini image analysis. Explicit confirm + camera indicator, never silent |
 | System | psutil CPU/RAM/disk/battery/network/uptime, 2 s HUD polling |
 | Tasks | SQLite tasks + reminders with spoken alerts |
+| Quick bar | Frameless top-right command bar (`ui/quick_bar.py`): type or speak commands, see replies without opening the HUD. Shows on wake word, tray double-click, or right-panel button; tray icon in menu bar |
+| Screen awareness | `look_at_screen` tool: screenshot → Gemini vision ("what am I doing?"). **Confirmation-gated**, never automatic/silent |
+| Daily data | `data/daily/YYYY-MM-DD.md`: conversations, actions, notes, screen observations accumulate daily; `daily_briefing` recaps, `add_daily_note` journals; recent days lightly injected as context |
+
+Wake flow: say “Hey JARVIS” (enable in Settings/right panel) → main window raises, quick bar pops top-right, JARVIS listens and acts — including looking at your screen when asked.
 
 Security: the model can only act through the tool registry
 (`tools/registry.py`). Arguments are validated; deleting, camera use and
@@ -79,11 +84,11 @@ Security when first used. Speech uses the built-in `say` command.
 ```
 main.py                  entry point (--check / --demo)
 app/        config.py (env/settings), application.py (wiring)
-core/       assistant, conversation, memory, event_bus
+core/       assistant, conversation, memory, event_bus, daily
 providers/  gemini_provider.py (+ offline DemoProvider)
 voice/      microphone, speech_to_text, text_to_speech, wake_word
-ui/         main_window, reactor, chat_panel, dashboard, settings_panel, styles.qss
-tools/      registry, mac_control, system_info, web_search, vision, task_manager
+ui/         main_window, reactor, chat_panel, dashboard, settings_panel, quick_bar, styles.qss
+tools/      registry, mac_control, system_info, web_search, vision, task_manager, screen
 database/   database.py (SQLite)
 tests/      unittest suite (no network, no API key needed)
 ```

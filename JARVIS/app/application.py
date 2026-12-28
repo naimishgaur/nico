@@ -7,8 +7,10 @@ from core.conversation import Conversation
 from core.memory import MemoryService
 from database.database import Database
 from providers.gemini_provider import create_provider
+from core.daily import DailyLog
 from tools.mac_control import open_app, open_folder
 from tools.registry import Tool, ToolRegistry
+from tools.screen import capture_screen_png
 from tools.system_info import describe_system
 from tools.task_manager import TaskManager
 from tools.vision import capture_photo
@@ -20,7 +22,7 @@ def _str_prop(desc: str) -> dict:
     return {"type": "string", "description": desc}
 
 
-def build_registry(db: Database, memory: MemoryService, tasks: TaskManager, provider_holder: dict) -> ToolRegistry:
+def build_registry(db: Database, memory: MemoryService, tasks: TaskManager, provider_holder: dict, daily: DailyLog | None = None) -> ToolRegistry:
     reg = ToolRegistry()
 
     def _open_app(args, confirm):
@@ -54,6 +56,27 @@ def build_registry(db: Database, memory: MemoryService, tasks: TaskManager, prov
         if provider is None:
             return "Vision provider not ready."
         return provider.analyze_image(image, "image/jpeg", question)
+
+    def _look_screen(args, confirm):
+        question = args.get("question", "What is the user doing on screen?")
+        image = capture_screen_png()
+        provider = provider_holder.get("provider")
+        if provider is None:
+            return "Vision provider not ready."
+        desc = provider.analyze_image(
+            image, "image/png",
+            question + " Answer concisely, as JARVIS briefing Sir on what he is doing.",
+        )
+        if daily is not None:
+            daily.append(f"screen look: {desc[:200]}", kind="vision")
+        return desc
+
+    def _daily_note(args, confirm):
+        path = daily.append(args["text"], kind="note") if daily is not None else None
+        return f"Added to daily log ({path.name if path else 'unavailable'}): {args['text']}"
+
+    def _daily_briefing(args, confirm):
+        return daily.briefing() if daily is not None else "Daily log unavailable."
 
     def _create_task(args, confirm):
         due = args.get("due_in_minutes")
@@ -93,6 +116,12 @@ def build_registry(db: Database, memory: MemoryService, tasks: TaskManager, prov
                       {"type": "object", "properties": {"query": _str_prop("Search query")}, "required": ["query"]}, lambda a, c: search_web(a["query"])))
     reg.register(Tool("look_at_camera", "Capture a photo with the camera and answer a visual question about it. Requires user confirmation; camera indicator lights while active.",
                       {"type": "object", "properties": {"question": _str_prop("Question about the image")}, "required": ["question"]}, _look, sensitive=True))
+    reg.register(Tool("look_at_screen", "Capture a screenshot of the current screen and answer a question about what is happening on it (e.g. what the user is doing). Requires user confirmation. Use when Sir asks what he is doing or what is on screen.",
+                      {"type": "object", "properties": {"question": _str_prop("Question about the screen")}, "required": ["question"]}, _look_screen, sensitive=True))
+    reg.register(Tool("add_daily_note", "Append a dated note to today's daily log (data/daily). Use when Sir asks to note/journal/list something for today.",
+                      {"type": "object", "properties": {"text": _str_prop("Note text")}, "required": ["text"]}, _daily_note))
+    reg.register(Tool("daily_briefing", "Return today's daily log (falling back to recent days): conversations, actions, notes and any screen observations. Use for 'recap my day' / 'what did I do today' / briefing requests.",
+                      {"type": "object", "properties": {}}, _daily_briefing))
     reg.register(Tool("create_task", "Create a task, optionally with a reminder due_in_minutes from now.",
                       {"type": "object", "properties": {
                           "title": _str_prop("Task title"),
@@ -115,11 +144,12 @@ class JarvisApp:
         self.tasks = TaskManager(self.db)
         self.conversation = Conversation(self.db)
         self.tts = MacSayTTS(voice=settings.tts_voice, rate=settings.tts_rate, enabled=settings.tts_enabled)
+        self.daily = DailyLog(settings.data_dir)
         self.provider_holder: dict = {}
-        self.registry = build_registry(self.db, self.memory, self.tasks, self.provider_holder)
+        self.registry = build_registry(self.db, self.memory, self.tasks, self.provider_holder, daily=self.daily)
         self.provider = create_provider(settings, self.registry.declarations())
         self.provider_holder["provider"] = self.provider
-        self.assistant = Assistant(self.provider, self.registry, self.memory, self.conversation, self.tts)
+        self.assistant = Assistant(self.provider, self.registry, self.memory, self.conversation, self.tts, daily=self.daily)
 
     def check_connection(self) -> tuple[bool, str]:
         return self.provider.check_connection()

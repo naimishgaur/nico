@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
-from PySide6.QtGui import QTextCursor
+from PySide6.QtGui import QIcon, QPainter, QPixmap, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -14,8 +14,10 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QListWidget,
+    QMenu,
     QMessageBox,
     QPushButton,
+    QSystemTrayIcon,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -27,6 +29,7 @@ from providers.gemini_provider import create_provider
 from tools.system_info import snapshot as system_snapshot
 from ui.chat_panel import ChatPanel
 from ui.dashboard import DashboardPanel
+from ui.quick_bar import QuickBar
 from ui.reactor import ReactorWidget
 from ui.settings_panel import SettingsPanel
 from voice.microphone import MicrophoneError, Recorder
@@ -78,6 +81,12 @@ class MainWindow(QWidget):
         self._build_ui()
         self.signals.state.connect(self.reactor.set_state)
         self.signals.level.connect(self.reactor.set_audio_level)
+        self.quick_bar = QuickBar(self)
+        self.quick_bar.submitted.connect(self._quick_submit)
+        self.quick_bar.mic_clicked.connect(self._toggle_recording)
+        self.quick_bar.screen_clicked.connect(lambda: self._send_text("Look at my screen and tell me in one or two sentences what I am doing, Sir."))
+        self.quick_bar.open_clicked.connect(lambda: (self.show(), self.raise_(), self.activateWindow()))
+        self._setup_tray()
         self._wire_timers()
         self._refresh_provider_pill()
         self.chat_panel.add_system("JARVIS core online. Type below, or press the microphone and speak.")
@@ -282,6 +291,9 @@ class MainWindow(QWidget):
         self.wake_btn = QPushButton("Wake word: OFF")
         self.wake_btn.clicked.connect(self._toggle_wake_word)
         layout.addWidget(self.wake_btn)
+        quick_btn = QPushButton("⌗ Quick command (top-right)")
+        quick_btn.clicked.connect(lambda: self.quick_bar.show_top_right())
+        layout.addWidget(quick_btn)
         layout.addStretch()
         return panel
 
@@ -351,7 +363,43 @@ class MainWindow(QWidget):
     def _on_delta(self, text_so_far: str) -> None:
         self.chat_panel.update_assistant(text_so_far)
 
+    def _quick_submit(self, text: str) -> None:
+        self.chat_panel.add_system(f"Quick command: {text}")
+        self._send_text(text)
+
+    def _setup_tray(self) -> None:
+        self.tray = None
+        if not QSystemTrayIcon.isSystemTrayAvailable():
+            return
+        pix = QPixmap(64, 64)
+        pix.fill(Qt.transparent)
+        painter = QPainter(pix)
+        painter.setRenderHint(QPainter.Antialiasing)
+        from PySide6.QtGui import QColor, QPen
+
+        painter.setPen(QPen(QColor(0, 200, 255), 5))
+        painter.drawEllipse(6, 6, 52, 52)
+        painter.setBrush(QColor(0, 200, 255))
+        painter.setPen(Qt.NoPen)
+        painter.drawEllipse(24, 24, 16, 16)
+        painter.end()
+        self.tray = QSystemTrayIcon(QIcon(pix), self)
+        self.tray.setToolTip("JARVIS — double-click for quick command")
+        menu = QMenu()
+        menu.addAction("Quick command", lambda: self.quick_bar.show_top_right())
+        menu.addAction("Show JARVIS HUD", lambda: (self.show(), self.raise_()))
+        menu.addSeparator()
+        menu.addAction("Quit JARVIS", self.close)
+        self.tray.setContextMenu(menu)
+        self.tray.activated.connect(
+            lambda reason: reason == QSystemTrayIcon.DoubleClick and self.quick_bar.show_top_right()
+        )
+        self.tray.show()
+
     def _on_done(self, _reply: str) -> None:
+        if hasattr(self, "quick_bar"):
+            self.quick_bar.show_reply(_reply)
+            self.quick_bar.set_state_text("● JARVIS READY")
         self.chat_panel.finish_assistant()
         self._busy = False
         if self.assistant.tts.is_speaking():
@@ -433,6 +481,11 @@ class MainWindow(QWidget):
 
     def _on_wake_word(self) -> None:
         self.chat_panel.add_system("Wake word heard, Sir. Listening…")
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        self.quick_bar.show_top_right()
+        self.quick_bar.set_state_text("● LISTENING…")
         self._start_recording()
         # Auto-stop after 8s so hands-free turn completes without a click.
         QTimer.singleShot(8000, lambda: self._recording and self._stop_recording())
@@ -451,8 +504,12 @@ class MainWindow(QWidget):
         req.event.set()
 
     def _confirm_dialog(self, name: str, args: dict) -> bool:
+        self.show()
+        self.raise_()
+        self.activateWindow()
         pretty = {
             "look_at_camera": "JARVIS wants to use your camera",
+            "look_at_screen": "JARVIS wants to look at your screen",
             "forget_memory": "JARVIS wants to delete a saved memory",
             "delete_task": "JARVIS wants to delete a task",
             "save_memory": "JARVIS wants to save sensitive information",
@@ -576,6 +633,8 @@ class MainWindow(QWidget):
             self.provider_pill.setObjectName("pillOk")
 
     def closeEvent(self, event) -> None:  # noqa: N802
+        if hasattr(self, "quick_bar"):
+            self.quick_bar.close()
         if self._wake is not None:
             self._wake.stop()
         if self._recording and self._recorder is not None:
