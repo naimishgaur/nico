@@ -69,6 +69,14 @@ Example prompts (Gemini mode): “What’s the weather in London this week?”
 (searches + cites), “Remember that my dentist is Dr. Patel”, “Open Notes”,
 “What do you see?”, “Add a task to call the bank in 30 minutes”.
 
+## Auto-start at login
+
+```sh
+./scripts/install_login_item.sh   # installs LaunchAgent (RunAtLoad) for ~/Applications/JARVIS.app
+```
+Opens JARVIS at every login/boot (via `open`, so no duplicate windows). Remove with
+`launchctl bootout gui/$(id -u)/com.jarvis.assistant && rm ~/Library/LaunchAgents/com.jarvis.assistant.plist`.
+
 ## Packaging (optional)
 
 ```sh
