@@ -50,6 +50,7 @@ def classify_error(exc: Exception) -> ProviderError:
 # ---------------------------------------------------------------------------
 class GeminiProvider:
     is_demo = False
+    label = "GEMINI"
 
     def __init__(self, api_key: str, models: list[str], declarations: list[dict], client_factory=None):
         self.api_key = api_key
@@ -266,8 +267,10 @@ class DemoProvider:
         self.model = "demo-offline"
         self.declarations = declarations or []
 
+    label = "DEMO"
+
     def check_connection(self) -> tuple[bool, str]:
-        return False, "Demo mode: no GEMINI_API_KEY configured. Add your key in JARVIS/.env or Settings."
+        return False, "Demo mode: no API key configured for the selected provider. Add one in Settings (Gemini or OpenCode Go)."
 
     def transcribe_audio(self, wav_bytes: bytes, mime: str = "audio/wav") -> str:
         raise ProviderError("unknown", "Speech-to-text needs a Gemini API key (demo mode). Type your message instead.")

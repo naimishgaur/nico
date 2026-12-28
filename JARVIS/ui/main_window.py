@@ -603,10 +603,7 @@ class MainWindow(QWidget):
             enabled=self.settings.tts_enabled,
         )
         self.assistant.speak_replies = self.settings.tts_enabled
-        provider = create_provider(self.settings, self.app.registry.declarations())
-        self.app.provider = provider
-        self.app.provider_holder["provider"] = provider
-        self.assistant.provider = provider
+        provider = self.app.rebuild_provider()
         if self._wake is not None:
             self._wake.provider = provider
         self._refresh_provider_pill()
@@ -618,7 +615,8 @@ class MainWindow(QWidget):
 
     def _check_provider_async(self) -> None:
         ok, detail = self.assistant.provider.check_connection()
-        self.provider_pill.setText(("GEMINI " + self.assistant.provider.model)[:28] if ok else "DEMO MODE")
+        label = getattr(self.assistant.provider, "label", "AI")
+        self.provider_pill.setText((f"{label} " + self.assistant.provider.model)[:30] if ok else "DEMO MODE")
         self.provider_pill.setObjectName("pillOk" if ok else "pillWarn")
         self.provider_pill.style().unpolish(self.provider_pill)
         self.provider_pill.style().polish(self.provider_pill)
@@ -629,7 +627,8 @@ class MainWindow(QWidget):
             self.provider_pill.setText("DEMO MODE")
             self.provider_pill.setObjectName("pillWarn")
         else:
-            self.provider_pill.setText(f"GEMINI {self.assistant.provider.model}")
+            label = getattr(self.assistant.provider, "label", "AI")
+            self.provider_pill.setText(f"{label} {self.assistant.provider.model}"[:30])
             self.provider_pill.setObjectName("pillOk")
 
     def closeEvent(self, event) -> None:  # noqa: N802

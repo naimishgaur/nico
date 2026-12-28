@@ -6,7 +6,8 @@ from core.assistant import Assistant
 from core.conversation import Conversation
 from core.memory import MemoryService
 from database.database import Database
-from providers.gemini_provider import create_provider
+from providers.gemini_provider import DemoProvider, GeminiProvider
+from providers.opencode_provider import OpenCodeGoProvider
 from core.daily import DailyLog
 from tools.mac_control import open_app, open_folder
 from tools.registry import Tool, ToolRegistry
@@ -147,9 +148,24 @@ class JarvisApp:
         self.daily = DailyLog(settings.data_dir)
         self.provider_holder: dict = {}
         self.registry = build_registry(self.db, self.memory, self.tasks, self.provider_holder, daily=self.daily)
-        self.provider = create_provider(settings, self.registry.declarations())
-        self.provider_holder["provider"] = self.provider
+        self.provider = self.rebuild_provider()
         self.assistant = Assistant(self.provider, self.registry, self.memory, self.conversation, self.tts, daily=self.daily)
+
+    def rebuild_provider(self):
+        """(Re)create the AI provider from current settings. Used on Settings save."""
+        s = self.settings
+        declarations = self.registry.declarations()
+        if s.ai_provider == "opencode-go" and s.opencode_api_key:
+            provider = OpenCodeGoProvider(s.opencode_api_key, s.opencode_model_chain(), declarations, base_url=s.opencode_base_url)
+        elif s.ai_provider != "opencode-go" and s.gemini_api_key:
+            provider = GeminiProvider(s.gemini_api_key, s.model_chain(), declarations)
+        else:
+            provider = DemoProvider(declarations)
+        self.provider = provider
+        self.provider_holder["provider"] = provider
+        if hasattr(self, "assistant"):
+            self.assistant.provider = provider
+        return provider
 
     def check_connection(self) -> tuple[bool, str]:
         return self.provider.check_connection()

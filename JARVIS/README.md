@@ -2,8 +2,10 @@
 
 Personal AI assistant with a futuristic HUD: animated arc reactor, live system
 dashboard, voice + text chat, long-term SQLite memory, tasks/reminders,
-approved-app Mac control, web search, and camera vision. **Google Gemini is
-the only AI provider** (official `google-genai` SDK). No OpenAI/OpenCode.
+approved-app Mac control, web search, and camera vision. **Selectable AI provider
+in Settings**: Google Gemini (official `google-genai` SDK) or **OpenCode Go**
+(OpenAI-compatible inference API, e.g. `muse-ember-1.1` — use “Refresh OpenCode Go
+models” for the live list). Each provider uses its own key in `.env`.
 
 ## Quick start
 
@@ -34,7 +36,7 @@ models at connection-check time. Override with `GEMINI_MODEL=` in `.env`.
 
 | Area | Implementation |
 |---|---|
-| Chat | Gemini streaming + tool-calling loop, conversation history in SQLite |
+| Chat | Streaming + tool-calling loop (Gemini or OpenCode Go), conversation history in SQLite |
 | Voice out | macOS `say`, configurable voice/rate, interruptible (Stop Voice) |
 | Voice in | sounddevice recording → Gemini audio transcription (push-to-talk) |
 | Wake word | Optional “Hey JARVIS”: polls 3 s clips via Gemini transcription. **Off by default** — costs API quota per poll; red indicator while active |
