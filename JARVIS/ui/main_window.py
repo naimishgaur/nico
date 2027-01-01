@@ -32,6 +32,7 @@ from ui.dashboard import DashboardPanel, StatusCardsPanel
 from ui.quick_bar import QuickBar
 from ui.reactor import ReactorWidget
 from ui.settings_panel import SettingsPanel
+from ui.voice_mode import VoiceModeWidget
 from voice.microphone import MicrophoneError, Recorder
 from voice.wake_word import WakeWordListener
 
@@ -61,6 +62,8 @@ class MainWindow(QWidget):
         self.settings = app.settings
         self._busy = False
         self._force_quit = False
+        self._voice_mode_pinned = False
+        self._voice_prev_page = 0
         self._recorder: Recorder | None = None
         self._recording = False
         self._wake: WakeWordListener | None = None
@@ -82,6 +85,8 @@ class MainWindow(QWidget):
         self._build_ui()
         self.signals.state.connect(self.reactor.set_state)
         self.signals.level.connect(self.reactor.set_audio_level)
+        self.signals.state.connect(self.voice_widget.set_state)
+        self.signals.level.connect(self.voice_widget.set_audio_level)
         self.quick_bar = QuickBar(self)
         self.quick_bar.submitted.connect(self._quick_submit)
         self.quick_bar.mic_clicked.connect(self._toggle_recording)
@@ -115,6 +120,12 @@ class MainWindow(QWidget):
         self.stack.addWidget(self._build_tasks_page())     # 3
         self.settings_panel = SettingsPanel(self.settings, on_changed=self._on_settings_changed)
         self.stack.addWidget(self.settings_panel)          # 4
+        self.voice_widget = VoiceModeWidget()
+        self.voice_widget.submitted.connect(self._send_text)
+        self.voice_widget.mic_clicked.connect(self._toggle_recording)
+        self.voice_widget.wake_clicked.connect(self._toggle_wake_word)
+        self.voice_widget.shortcut_clicked.connect(self._send_text)
+        self.stack.addWidget(self.voice_widget)            # 5 voice mode
         body.addWidget(self.stack, 1)
         body.addWidget(self._build_right_panel())
         root.addLayout(body, 1)
@@ -258,8 +269,55 @@ class MainWindow(QWidget):
         first.setProperty("active", True)
         return side
 
+    def _sync_nav(self, index: int) -> None:
+        for label, btn in self.nav_buttons.items():
+            active = self._nav_pages.get(label) == index
+            btn.setChecked(active)
+            btn.setProperty("active", active)
+            btn.style().unpolish(btn)
+            btn.style().polish(btn)
+
+    def _sync_voice_button(self) -> None:
+        btn = getattr(self, "voice_mode_btn", None)
+        if btn is None:
+            return
+        if self.stack.currentIndex() == 5:
+            btn.setText("🎙 Voice mode: pinned" if self._voice_mode_pinned else "🎙 Voice mode: on")
+        else:
+            btn.setText("🎙 Voice mode")
+
+    def _enter_voice_mode(self, pinned: bool) -> None:
+        if self.stack.currentIndex() != 5:
+            self._voice_prev_page = self.stack.currentIndex()
+        self._voice_mode_pinned = pinned
+        self.stack.setCurrentIndex(5)
+        self._sync_nav(-1)
+        self._sync_voice_button()
+        self.voice_widget.input_edit.setFocus()
+
+    def _exit_voice_mode(self) -> None:
+        if self.stack.currentIndex() != 5:
+            return
+        self._voice_mode_pinned = False
+        self._show_page(getattr(self, "_voice_prev_page", 0))
+
+    def _toggle_voice_mode(self) -> None:
+        if self.stack.currentIndex() == 5:
+            if self._voice_mode_pinned:
+                self._exit_voice_mode()
+            else:
+                self._voice_mode_pinned = True
+                self._sync_voice_button()
+        else:
+            self._enter_voice_mode(pinned=True)
+
     def _show_page(self, index: int) -> None:
+        if index == 5:
+            self._enter_voice_mode(pinned=True)
+            return
+        self._voice_mode_pinned = False
         self.stack.setCurrentIndex(index)
+        self._sync_voice_button()
         for label, btn in self.nav_buttons.items():
             active = self._nav_pages.get(label) == index
             btn.setChecked(active)
@@ -498,6 +556,10 @@ class MainWindow(QWidget):
         quick_btn = QPushButton("Quick command (top-right)")
         quick_btn.clicked.connect(lambda: self.quick_bar.show_top_right())
         layout.addWidget(quick_btn)
+        self.voice_mode_btn = QPushButton("🎙 Voice mode")
+        self.voice_mode_btn.setToolTip("Toggle the full-screen voice UI (auto-shows while recording)")
+        self.voice_mode_btn.clicked.connect(self._toggle_voice_mode)
+        layout.addWidget(self.voice_mode_btn)
         layout.addStretch()
         return panel
 
@@ -535,6 +597,12 @@ class MainWindow(QWidget):
         try:
             snap = system_snapshot()
             self.dashboard.update_snapshot(snap)
+            if hasattr(self, "voice_widget"):
+                self.voice_widget.set_stats(
+                    snap["cpu_percent"], snap["ram_percent"], snap["disk_percent"],
+                    snap["battery_percent"], memories=len(self.app.memory.all()),
+                    secure_link=not self.assistant.provider.is_demo,
+                )
             if hasattr(self, "status_cards"):
                 state = self.assistant.bus.state
                 if state is AssistantState.ERROR:
@@ -625,6 +693,14 @@ class MainWindow(QWidget):
         self.tray.show()
 
     def _on_done(self, _reply: str) -> None:
+        if hasattr(self, "voice_widget"):
+            turns = self.assistant.conversation.turns()
+            last_user = next((t["content"] for t in reversed(turns) if t["role"] == "user"), "")
+            if last_user:
+                self.voice_widget.set_caption(f"You: {last_user}")
+            self.voice_widget.set_neural_hint(_reply or "Ready.")
+            if self.stack.currentIndex() == 5 and not self._voice_mode_pinned and not self._recording:
+                self._exit_voice_mode()
         if hasattr(self, "session_log_label"):
             self.session_time_label.setText(datetime.now().strftime("%H:%M:%S"))
             self.session_log_label.setText((_reply or "")[:190])
@@ -679,6 +755,9 @@ class MainWindow(QWidget):
         self.mic_pill.style().unpolish(self.mic_pill)
         self.mic_pill.style().polish(self.mic_pill)
         self.assistant.bus.set_state(AssistantState.LISTENING)
+        if self.stack.currentIndex() != 5:
+            self._enter_voice_mode(pinned=False)
+        self.voice_widget.set_caption("Listening… speak now, Sir.")
         self.chat_panel.add_system("Listening… press ■ STOP when finished.")
 
     def _stop_recording(self) -> None:
@@ -704,12 +783,14 @@ class MainWindow(QWidget):
             self._wake = None
             self.wake_pill.setVisible(False)
             self.wake_btn.setText("Wake word: OFF")
+            self.voice_widget.set_wake_enabled(False)
             self.chat_panel.add_system("Wake-word listening stopped.")
             return
         self._wake = WakeWordListener(self.assistant.provider, on_wake=lambda _t: self.signals.wake.emit())
         self._wake.start()
         self.wake_pill.setVisible(True)
         self.wake_btn.setText("Wake word: ON")
+        self.voice_widget.set_wake_enabled(True)
         self.chat_panel.add_system("Wake-word active: say “Hey JARVIS”, then your command. Polling uses Gemini quota.")
 
     def _on_wake_word(self) -> None:
