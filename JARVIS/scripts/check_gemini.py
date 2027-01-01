@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""Verify Gemini configuration/connectivity without printing the key."""
+"""Verify the configured AI provider (Gemini or OpenCode Go) without printing keys."""
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from app.application import build_provider
 from app.config import load_settings
-from providers.gemini_provider import create_provider
 
 
 def main() -> int:
     settings = load_settings()
-    print(f"Model chain: {settings.model_chain()}")
-    print(f"API key present: {bool(settings.gemini_api_key)}")
-    provider = create_provider(settings, [])
+    print(f"AI provider: {settings.ai_provider}")
+    print(f"Active model: {settings.active_model}")
+    print(f"Key configured: {settings.is_configured}")
+    provider = build_provider(settings, [])
     ok, detail = provider.check_connection()
-    print(f"Provider: {type(provider).__name__}")
+    print(f"Provider class: {type(provider).__name__} (demo={provider.is_demo})")
     print(f"Connected: {ok}")
     print(detail)
     return 0 if ok or provider.is_demo else 1

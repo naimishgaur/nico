@@ -90,6 +90,20 @@ class OpenCodeProviderTest(unittest.TestCase):
         self.assertFalse(s2.is_configured)  # gemini key does not count for opencode-go
 
 
+class BuildProviderTest(unittest.TestCase):
+    def test_factory_selects_by_settings(self):
+        from app.application import build_provider
+        from providers.gemini_provider import DemoProvider, GeminiProvider
+
+        p1 = build_provider(Settings(ai_provider="opencode-go", opencode_api_key="k"), [])
+        self.assertIsInstance(p1, OpenCodeGoProvider)
+        self.assertEqual(p1.model, "muse-ember-1.1")
+        p2 = build_provider(Settings(ai_provider="gemini", gemini_api_key="k"), [])
+        self.assertIsInstance(p2, GeminiProvider)
+        p3 = build_provider(Settings(ai_provider="opencode-go"), [])
+        self.assertIsInstance(p3, DemoProvider)
+
+
 class SettingsPanelSelectorTest(unittest.TestCase):
     def test_panel_provider_switch(self):
         from PySide6.QtWidgets import QApplication

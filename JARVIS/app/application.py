@@ -137,6 +137,20 @@ def build_registry(db: Database, memory: MemoryService, tasks: TaskManager, prov
     return reg
 
 
+def build_provider(settings: Settings, declarations: list[dict]):
+    """Create the configured AI provider (Gemini / OpenCode Go / demo fallback)."""
+    if settings.ai_provider == "opencode-go" and settings.opencode_api_key:
+        return OpenCodeGoProvider(
+            settings.opencode_api_key,
+            settings.opencode_model_chain(),
+            declarations,
+            base_url=settings.opencode_base_url,
+        )
+    if settings.ai_provider != "opencode-go" and settings.gemini_api_key:
+        return GeminiProvider(settings.gemini_api_key, settings.model_chain(), declarations)
+    return DemoProvider(declarations)
+
+
 class JarvisApp:
     def __init__(self, settings: Settings):
         self.settings = settings
@@ -153,14 +167,7 @@ class JarvisApp:
 
     def rebuild_provider(self):
         """(Re)create the AI provider from current settings. Used on Settings save."""
-        s = self.settings
-        declarations = self.registry.declarations()
-        if s.ai_provider == "opencode-go" and s.opencode_api_key:
-            provider = OpenCodeGoProvider(s.opencode_api_key, s.opencode_model_chain(), declarations, base_url=s.opencode_base_url)
-        elif s.ai_provider != "opencode-go" and s.gemini_api_key:
-            provider = GeminiProvider(s.gemini_api_key, s.model_chain(), declarations)
-        else:
-            provider = DemoProvider(declarations)
+        provider = build_provider(self.settings, self.registry.declarations())
         self.provider = provider
         self.provider_holder["provider"] = provider
         if hasattr(self, "assistant"):
