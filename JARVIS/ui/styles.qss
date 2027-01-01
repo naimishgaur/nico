@@ -1,89 +1,150 @@
-/* JARVIS HUD theme — dark navy/black, electric cyan. */
+/* JARVIS HUD theme — reference style: near-black background, hairline borders,
+   muted blue-grey text, small-caps labels, serif headline, restrained cyan. */
 QWidget {
-    background: #05070d;
-    color: #cfe9ff;
+    background: #05080e;
+    color: #a8bccc;
     font-family: "SF Pro Display", "Helvetica Neue", Arial;
     font-size: 13px;
 }
-QMainWindow::separator { background: #0b2233; width: 1px; height: 1px; }
+QMainWindow::separator { background: #131e2b; width: 1px; height: 1px; }
 
+/* ---------- header ---------- */
 #headerBar {
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #04121f, stop:0.5 #06283d, stop:1 #04121f);
-    border-bottom: 1px solid #00c8ff;
+    background: #05080e;
+    border-bottom: 1px solid #141f2d;
 }
 #jarvisTitle {
-    color: #7fe3ff; font-size: 22px; font-weight: 700; letter-spacing: 6px;
+    color: #e8f2fa; font-size: 15px; font-weight: 600; letter-spacing: 5px;
 }
-#clockLabel { color: #9fd8ff; font-size: 13px; letter-spacing: 1px; }
+#jarvisSubtitle {
+    color: #5f7488; font-size: 8.5px; letter-spacing: 2.5px;
+}
+#clockLabel { color: #71869b; font-size: 11px; letter-spacing: 2px; }
+#connectApiBtn {
+    background: transparent; border: 1px solid #26384c; border-radius: 6px;
+    color: #c9dcec; padding: 6px 14px; font-size: 10px; font-weight: 600; letter-spacing: 2px;
+}
+#connectApiBtn:hover { border-color: #38e1ff; color: #ffffff; }
 .pill {
-    border: 1px solid #00c8ff; border-radius: 9px; padding: 3px 10px;
-    color: #7fe3ff; font-size: 10px; font-weight: 700; letter-spacing: 1px;
+    color: #2fe6a8; font-size: 10px; font-weight: 600; letter-spacing: 2px;
 }
-.pillWarn { border: 1px solid #ffb020; color: #ffc95e; border-radius: 9px; padding: 3px 10px; font-size: 10px; font-weight: 700; letter-spacing: 1px; }
-.pillDanger { border: 1px solid #ff4646; color: #ff8080; border-radius: 9px; padding: 3px 10px; font-size: 10px; font-weight: 700; letter-spacing: 1px; }
-.pillOk { border: 1px solid #00ffa0; color: #5effc0; border-radius: 9px; padding: 3px 10px; font-size: 10px; font-weight: 700; letter-spacing: 1px; }
+.pillWarn { color: #ffb224; font-size: 10px; font-weight: 600; letter-spacing: 2px; }
+.pillDanger { color: #ff6b6b; font-size: 10px; font-weight: 600; letter-spacing: 2px; }
+.pillOk { color: #2fe6a8; font-size: 10px; font-weight: 600; letter-spacing: 2px; }
 
+/* ---------- sidebar / navigation ---------- */
 #sidebar {
-    background: #040b14; border-right: 1px solid #0b2f47;
+    background: #05080e; border-right: 1px solid #101926;
 }
 #sidebar QPushButton {
-    text-align: left; padding: 10px 14px; border: none; border-left: 3px solid transparent;
-    color: #8fc7e8; font-size: 12px; font-weight: 700; letter-spacing: 2px;
+    text-align: left; padding: 9px 12px; border: none; border-radius: 6px;
+    background: transparent; color: #7e93a8; font-size: 12.5px; font-weight: 500;
 }
-#sidebar QPushButton:hover { color: #dff6ff; background: #071a2a; }
-#sidebar QPushButton[active="true"] { color: #7fe3ff; border-left: 3px solid #00c8ff; background: #062033; }
+#sidebar QPushButton:hover { color: #e2eef8; background: #0a121e; }
+#sidebar QPushButton[active="true"] {
+    color: #eaf4fc; background: #0c1624;
+}
+.navSection { color: #54697e; font-size: 9.5px; font-weight: 600; letter-spacing: 3px; padding: 4px 12px; }
 
-#rightPanel { background: #040b14; border-left: 1px solid #0b2f47; }
-.panelTitle { color: #7fe3ff; font-size: 11px; font-weight: 700; letter-spacing: 3px; padding: 6px 0 2px 0; }
-.statTitle { color: #5e93b5; font-size: 10px; font-weight: 700; letter-spacing: 2px; }
-.statValue { color: #cfe9ff; font-size: 12px; }
-QProgressBar { background: #071a2a; border: 1px solid #0b2f47; border-radius: 2px; }
-QProgressBar::chunk { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #0077ff, stop:1 #00e5ff); border-radius: 2px; }
+/* ---------- right panel / cards ---------- */
+#rightPanel { background: #05080e; border-left: 1px solid #101926; }
+.panelTitle { color: #6d8499; font-size: 10px; font-weight: 600; letter-spacing: 3px; padding: 6px 0 2px 0; }
+.card, #statusCard {
+    background: #070c14; border: 1px solid #2c4258; border-radius: 8px;
+}
+.statusName { color: #8ba0b5; font-size: 10px; letter-spacing: 1.5px; font-weight: 600; }
+.statusValueOk { color: #2fe6a8; font-size: 10px; letter-spacing: 1.5px; font-weight: 600; }
+.statusValueInfo { color: #6db9e8; font-size: 10px; letter-spacing: 1.5px; font-weight: 600; }
+.statusValueWarn { color: #ffb224; font-size: 10px; letter-spacing: 1.5px; font-weight: 600; }
+.statusValueBad { color: #ff6b6b; font-size: 10px; letter-spacing: 1.5px; font-weight: 600; }
+#sessionLogTime { color: #54697e; font-size: 10px; }
+#sessionLogText { color: #b9cbdd; font-size: 12px; }
 
+/* ---------- telemetry (bottom-left) ---------- */
+.statTitle { color: #5f7488; font-size: 9.5px; font-weight: 600; letter-spacing: 1.5px; }
+.statValue { color: #a8bccc; font-size: 11px; }
+QProgressBar { background: #0d1622; border: none; border-radius: 1px; }
+QProgressBar::chunk { background: #5fb6d9; border-radius: 1px; }
+
+/* ---------- center ---------- */
+#coreKicker { color: #6d8499; font-size: 10px; letter-spacing: 4px; font-weight: 600; }
+#headline {
+    color: #e6eef6; font-family: Georgia, "Times New Roman", serif;
+    font-size: 30px; font-weight: 400;
+}
+.chipBtn {
+    background: transparent; border: 1px solid #22344a; border-radius: 16px;
+    color: #9db4ca; padding: 7px 18px; font-size: 12px;
+}
+.chipBtn:hover { border-color: #38e1ff; color: #ffffff; }
+
+/* ---------- generic buttons / inputs ---------- */
 QPushButton {
-    background: #062033; color: #9fe8ff; border: 1px solid #0e4a66; border-radius: 6px;
-    padding: 7px 14px; font-weight: 600;
+    background: #0a121e; color: #b9cbdd; border: 1px solid #1b2a3c; border-radius: 7px;
+    padding: 7px 14px; font-weight: 500;
 }
-QPushButton:hover { background: #0a3450; border-color: #00c8ff; color: #ffffff; }
-QPushButton:pressed { background: #00a8cc; color: #001018; }
-QPushButton:disabled { color: #3d5a6e; border-color: #0b2233; }
-QPushButton.danger:hover { border-color: #ff4646; color: #ff9a9a; }
+QPushButton:hover { border-color: #38e1ff; color: #ffffff; }
+QPushButton:pressed { background: #38e1ff; color: #04121c; }
+QPushButton:disabled { color: #43566b; border-color: #131e2b; }
+QPushButton.danger:hover { border-color: #ff6b6b; color: #ff9a9a; }
 
-#micButton[recording="true"] { background: #3d0a0a; border-color: #ff4646; color: #ff8080; }
+#micButton[recording="true"] { background: #2b0d12; border-color: #ff6b6b; color: #ff8080; }
+
+#inputBar {
+    background: #070c14; border: 1px solid #1b2a3c; border-radius: 11px;
+}
+#inputBar QLineEdit { border: none; background: transparent; padding: 10px 6px; font-size: 13.5px; color: #e6eef6; }
+#inputBar QLineEdit:focus { border: none; }
+#sendBtn {
+    background: #7dd7f2; color: #04222e; border: none; border-radius: 8px;
+    font-weight: 700; padding: 8px 16px;
+}
+#sendBtn:hover { background: #a5e7fb; color: #04222e; }
+.iconBtn {
+    background: transparent; border: none; color: #71869b; padding: 6px 8px; font-size: 14px;
+}
+.iconBtn:hover { color: #ffffff; border: none; background: transparent; }
 
 QLineEdit, QSpinBox, QComboBox {
-    background: #03101c; border: 1px solid #0e4a66; border-radius: 6px;
-    padding: 7px 10px; color: #dff6ff; selection-background-color: #00a8cc;
+    background: #070c14; border: 1px solid #1b2a3c; border-radius: 7px;
+    padding: 7px 10px; color: #e6eef6; selection-background-color: #166b8f;
 }
-QLineEdit:focus, QSpinBox:focus { border-color: #00c8ff; }
+QLineEdit:focus, QSpinBox:focus, QComboBox:focus { border-color: #38e1ff; }
 
+/* ---------- chat ---------- */
 #bubbleMine {
-    background: #06324a; color: #dff6ff; border: 1px solid #00c8ff; border-radius: 12px; padding: 8px 12px;
+    background: #0c1a29; color: #dcecf8; border: 1px solid #1d3247; border-radius: 12px; padding: 8px 12px;
 }
 #bubbleJarvis {
-    background: #04121f; color: #bfe6ff; border: 1px solid #0e4a66; border-left: 3px solid #00c8ff;
-    border-radius: 12px; padding: 8px 12px;
+    background: transparent; color: #a8c2da; border: none; border-left: 2px solid #38b6d9;
+    border-radius: 0; padding: 8px 12px;
 }
-#systemNote { color: #5e93b5; font-size: 11px; font-style: italic; padding: 4px; }
+#systemNote { color: #54697e; font-size: 11px; font-style: italic; padding: 4px; }
 
 QScrollArea { border: none; background: transparent; }
-QScrollBar:vertical { background: #040b14; width: 8px; margin: 0; }
-QScrollBar::handle:vertical { background: #0e4a66; border-radius: 4px; min-height: 24px; }
-QScrollBar::handle:vertical:hover { background: #00c8ff; }
+QScrollBar:vertical { background: transparent; width: 6px; margin: 0; }
+QScrollBar::handle:vertical { background: #1b2a3c; border-radius: 3px; min-height: 24px; }
+QScrollBar::handle:vertical:hover { background: #38b6d9; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
 
-QListWidget { background: #03101c; border: 1px solid #0e4a66; border-radius: 8px; padding: 6px; }
+QListWidget { background: #070c14; border: 1px solid #16222f; border-radius: 8px; padding: 6px; }
 QListWidget::item { padding: 6px 8px; border-radius: 4px; }
-QListWidget::item:selected { background: #06324a; color: #ffffff; }
+QListWidget::item:selected { background: #0c1a29; color: #ffffff; }
 
 QCheckBox { spacing: 8px; }
-QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid #0e4a66; border-radius: 3px; background: #03101c; }
-QCheckBox::indicator:checked { background: #00c8ff; }
+QCheckBox::indicator { width: 15px; height: 15px; border: 1px solid #26384c; border-radius: 3px; background: #070c14; }
+QCheckBox::indicator:checked { background: #38e1ff; border-color: #38e1ff; }
 
-QDialog, QMessageBox { background: #05070d; }
+QDialog, QMessageBox { background: #05080e; }
 
+/* ---------- footer ---------- */
+#footerBar { border-top: 1px solid #101926; background: #05080e; }
+#footerLabel { color: #54697e; font-size: 9.5px; letter-spacing: 2px; }
+#footerTime { color: #71869b; font-size: 10.5px; letter-spacing: 1.5px; }
+
+/* ---------- quick bar ---------- */
 #quickBar {
-    background: #04121f; border: 2px solid #00c8ff; border-radius: 12px;
+    background: #070c14; border: 1px solid #22344a; border-radius: 12px;
 }
-#quickState { color: #7fe3ff; font-size: 11px; font-weight: 700; letter-spacing: 2px; }
-#quickReply { color: #bfe6ff; font-size: 12px; padding: 2px 0; }
+#quickState { color: #38e1ff; font-size: 10px; font-weight: 600; letter-spacing: 2px; }
+#quickReply { color: #a8c2da; font-size: 12px; padding: 2px 0; }

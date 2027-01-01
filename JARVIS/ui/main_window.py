@@ -28,7 +28,7 @@ from core.event_bus import AssistantState
 from providers.gemini_provider import create_provider
 from tools.system_info import snapshot as system_snapshot
 from ui.chat_panel import ChatPanel
-from ui.dashboard import DashboardPanel
+from ui.dashboard import DashboardPanel, StatusCardsPanel
 from ui.quick_bar import QuickBar
 from ui.reactor import ReactorWidget
 from ui.settings_panel import SettingsPanel
@@ -91,6 +91,10 @@ class MainWindow(QWidget):
         self._wire_timers()
         self._refresh_provider_pill()
         self.chat_panel.add_system("JARVIS core online. Type below, or press the microphone and speak.")
+        _hour = datetime.now().hour
+        _part = "Good morning" if _hour < 12 else ("Good afternoon" if _hour < 18 else "Good evening")
+        self.session_time_label.setText(datetime.now().strftime("%H:%M:%S"))
+        self.session_log_label.setText(f"{_part}, Sir. All systems are nominal. How may I assist?")
         if self.assistant.provider.is_demo:
             self.chat_panel.add_system("Demo mode: no Gemini API key configured — add one in Settings for full intelligence.")
 
@@ -114,15 +118,69 @@ class MainWindow(QWidget):
         body.addWidget(self.stack, 1)
         body.addWidget(self._build_right_panel())
         root.addLayout(body, 1)
+        root.addWidget(self._build_footer())
+
+    def _build_footer(self) -> QWidget:
+        bar = QWidget()
+        bar.setObjectName("footerBar")
+        bar.setFixedHeight(30)
+        layout = QHBoxLayout(bar)
+        layout.setContentsMargins(16, 0, 16, 0)
+        left = QLabel("V 1.0 · SECURE CHANNEL")
+        left.setObjectName("footerLabel")
+        center = QLabel("POWERED BY YOUR INTELLIGENCE")
+        center.setObjectName("footerLabel")
+        center.setAlignment(Qt.AlignCenter)
+        self.footer_time = QLabel("--:--:--")
+        self.footer_time.setObjectName("footerTime")
+        layout.addWidget(left)
+        layout.addWidget(center, 1)
+        layout.addWidget(self.footer_time)
+        return bar
+
+    def _robot_pixmap(self, size: int = 38) -> QPixmap:
+        from PySide6.QtGui import QBrush, QColor, QPen
+
+        pix = QPixmap(size * 2, size * 2)
+        pix.fill(Qt.transparent)
+        p = QPainter(pix)
+        p.setRenderHint(QPainter.Antialiasing)
+        line = QColor(140, 180, 210)
+        p.setPen(QPen(line, 1.6))
+        p.setBrush(Qt.NoBrush)
+        p.drawEllipse(2, 2, size * 2 - 4, size * 2 - 4)
+        # robot head
+        p.drawRoundedRect(size * 0.55, size * 0.62, size * 0.9, size * 0.72, 6, 6)
+        p.drawLine(size, size * 0.62, size, size * 0.38)  # antenna
+        p.setBrush(QBrush(line))
+        p.setPen(Qt.NoPen)
+        p.drawEllipse(int(size * 0.78), int(size * 0.92), 6, 6)
+        p.drawEllipse(int(size * 1.12), int(size * 0.92), 6, 6)
+        p.end()
+        return pix
 
     def _build_header(self) -> QWidget:
         bar = QWidget()
         bar.setObjectName("headerBar")
-        bar.setFixedHeight(56)
+        bar.setFixedHeight(60)
         layout = QHBoxLayout(bar)
-        layout.setContentsMargins(16, 0, 16, 0)
-        title = QLabel(self.settings.jarvis_name.upper())
+        layout.setContentsMargins(18, 0, 18, 0)
+        layout.setSpacing(10)
+        badge = QLabel()
+        badge.setPixmap(self._robot_pixmap(36).scaled(36, 36, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        badge.setFixedSize(38, 38)
+        badge.setAlignment(Qt.AlignCenter)
+        name = self.settings.jarvis_name.upper()
+        title_text = "J.A.R.V.I.S." if name == "JARVIS" else name
+        title = QLabel(title_text)
         title.setObjectName("jarvisTitle")
+        subtitle = QLabel("JUST A RATHER VERY INTELLIGENT SYSTEM")
+        subtitle.setObjectName("jarvisSubtitle")
+        title_box = QVBoxLayout()
+        title_box.setContentsMargins(0, 0, 0, 0)
+        title_box.setSpacing(1)
+        title_box.addWidget(title)
+        title_box.addWidget(subtitle)
         self.clock_label = QLabel()
         self.clock_label.setObjectName("clockLabel")
         self.provider_pill = QLabel("—")
@@ -132,53 +190,79 @@ class MainWindow(QWidget):
         self.wake_pill = QLabel("● LISTENING FOR “HEY JARVIS”")
         self.wake_pill.setObjectName("pillDanger")
         self.wake_pill.setVisible(False)
-        layout.addWidget(title)
+        connect_btn = QPushButton("⌁ CONNECT API")
+        connect_btn.setObjectName("connectApiBtn")
+        connect_btn.setToolTip("Open Settings — API keys & model selection")
+        connect_btn.clicked.connect(lambda: self._show_page(4))
+        layout.addWidget(badge)
+        layout.addLayout(title_box)
         layout.addStretch()
         layout.addWidget(self.clock_label)
         layout.addWidget(self.provider_pill)
         layout.addWidget(self.mic_pill)
         layout.addWidget(self.wake_pill)
+        layout.addWidget(connect_btn)
         return bar
+
+    def _card_container(self, content: QWidget) -> QWidget:
+        wrap = QWidget()
+        wrap.setStyleSheet("background:#070c14;border:1px solid #16222f;border-radius:8px;")
+        inner = QVBoxLayout(wrap)
+        inner.setContentsMargins(12, 10, 12, 10)
+        inner.addWidget(content)
+        return wrap
 
     def _build_sidebar(self) -> QWidget:
         side = QWidget()
         side.setObjectName("sidebar")
-        side.setFixedWidth(176)
+        side.setFixedWidth(212)
         layout = QVBoxLayout(side)
-        layout.setContentsMargins(0, 10, 0, 10)
+        layout.setContentsMargins(14, 14, 14, 12)
+        layout.setSpacing(4)
+        nav_title = QLabel("NAVIGATION")
+        nav_title.setObjectName("navSection")
+        layout.addWidget(nav_title)
         self.nav_buttons: dict[str, QPushButton] = {}
+        self._nav_pages: dict[str, int] = {}
 
         def nav(label: str, page: int):
             btn = QPushButton(label)
             btn.setCheckable(True)
-            btn.clicked.connect(lambda: self._show_page(page))
+            btn.clicked.connect(lambda _checked=False, p=page: self._show_page(p))
             self.nav_buttons[label] = btn
+            self._nav_pages[label] = page
             layout.addWidget(btn)
             return btn
 
-        nav("COMMAND", 0)
-        nav("HISTORY", 1)
-        nav("MEMORY", 2)
-        nav("TASKS", 3)
-        nav("SETTINGS", 4)
-        layout.addStretch()
-        new_chat = QPushButton("＋ NEW CHAT")
+        nav("Command", 0)
+        nav("Activity Log", 1)
+        nav("Memory", 2)
+        nav("Tasks", 3)
+        nav("Integrations", 4)  # Settings page (AI providers/APIs)
+        new_chat = QPushButton("New chat")
         new_chat.clicked.connect(self._new_chat)
         layout.addWidget(new_chat)
-        self.nav_buttons["COMMAND"].setChecked(True)
-        self.nav_buttons["COMMAND"].setProperty("active", True)
+        layout.addStretch()
+        telemetry_title = QLabel("⌁ LIVE TELEMETRY")
+        telemetry_title.setObjectName("panelTitle")
+        self.dashboard = DashboardPanel()
+        telemetry_body = QWidget()
+        telemetry_layout = QVBoxLayout(telemetry_body)
+        telemetry_layout.setContentsMargins(0, 0, 0, 0)
+        telemetry_layout.setSpacing(2)
+        telemetry_layout.addWidget(telemetry_title)
+        telemetry_layout.addWidget(self.dashboard)
+        layout.addWidget(self._card_container(telemetry_body))
+        first = self.nav_buttons["Command"]
+        first.setChecked(True)
+        first.setProperty("active", True)
         return side
 
     def _show_page(self, index: int) -> None:
         self.stack.setCurrentIndex(index)
         for label, btn in self.nav_buttons.items():
-            active = self.stack.currentWidget() is self.settings_panel and label == "SETTINGS" or (
-                index == 0 and label == "COMMAND"
-            ) or (index == 1 and label == "HISTORY") or (index == 2 and label == "MEMORY") or (
-                index == 3 and label == "TASKS"
-            ) or (index == 4 and label == "SETTINGS")
+            active = self._nav_pages.get(label) == index
             btn.setChecked(active)
-            btn.setStyleSheet("")  # force property re-evaluation
             btn.setProperty("active", active)
             btn.style().unpolish(btn)
             btn.style().polish(btn)
@@ -192,29 +276,104 @@ class MainWindow(QWidget):
     def _build_chat_page(self) -> QWidget:
         page = QWidget()
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(12, 4, 12, 10)
+        layout.setContentsMargins(24, 6, 24, 12)
+        layout.setSpacing(2)
         self.reactor = ReactorWidget()
         layout.addWidget(self.reactor)
+
+        kicker = QLabel("CENTRAL INTELLIGENCE CORE")
+        kicker.setObjectName("coreKicker")
+        kicker.setAlignment(Qt.AlignCenter)
+        self.headline_label = QLabel("How can I help you today?")
+        self.headline_label.setObjectName("headline")
+        self.headline_label.setAlignment(Qt.AlignCenter)
+        layout.addWidget(kicker)
+        layout.addWidget(self.headline_label)
+        layout.addSpacing(8)
+
+        chips_row = QHBoxLayout()
+        chips_row.setAlignment(Qt.AlignCenter)
+        chips_row.setSpacing(8)
+        self.chips: list[QPushButton] = []
+        for label, prompt in (
+            ("Analyze my day", "Recap my day for me, Sir: what have I done today, and what tasks are pending?"),
+            ("Run diagnostics", "Run a quick system diagnostic, Sir."),
+            ("Open workspace", "Open Finder"),
+        ):
+            chip = QPushButton(label)
+            chip.setObjectName("chipBtn")
+            chip.clicked.connect(lambda _c=False, p=prompt: self._send_text(p))
+            chips_row.addWidget(chip)
+            self.chips.append(chip)
+        layout.addLayout(chips_row)
+        layout.addSpacing(10)
+
         self.chat_panel = ChatPanel()
+        self.chat_panel.setMinimumHeight(72)
         layout.addWidget(self.chat_panel, 1)
 
-        row = QHBoxLayout()
+        bar = QWidget()
+        bar.setObjectName("inputBar")
+        row = QHBoxLayout(bar)
+        row.setContentsMargins(8, 4, 8, 4)
+        row.setSpacing(2)
+        attach_btn = QPushButton("📎")
+        attach_btn.setObjectName("iconBtn")
+        attach_btn.setToolTip("Attach an image for JARVIS to analyze")
+        attach_btn.clicked.connect(self._attach_image)
         self.input_edit = QLineEdit()
-        self.input_edit.setPlaceholderText("Message JARVIS…  (try: “open Safari”, “check battery”, “remember that my city is London”)")
+        self.input_edit.setPlaceholderText("Speak to JARVIS...")
         self.input_edit.returnPressed.connect(self._send_from_input)
-        send_btn = QPushButton("SEND")
-        send_btn.clicked.connect(self._send_from_input)
-        self.mic_button = QPushButton("🎙 MIC")
+        self.mic_button = QPushButton("🎙")
         self.mic_button.setObjectName("micButton")
+        self.mic_button.setToolTip("Voice command (push to talk)")
         self.mic_button.clicked.connect(self._toggle_recording)
-        stop_btn = QPushButton("STOP VOICE")
+        stop_btn = QPushButton("⏹")
+        stop_btn.setObjectName("iconBtn")
+        stop_btn.setToolTip("Stop speaking")
         stop_btn.clicked.connect(self._stop_speaking)
+        send_btn = QPushButton("Send")
+        send_btn.setObjectName("sendBtn")
+        send_btn.clicked.connect(self._send_from_input)
+        row.addWidget(attach_btn)
         row.addWidget(self.input_edit, 1)
-        row.addWidget(send_btn)
         row.addWidget(self.mic_button)
         row.addWidget(stop_btn)
-        layout.addLayout(row)
+        row.addWidget(send_btn)
+        layout.addWidget(bar)
         return page
+
+    def _attach_image(self) -> None:
+        if self._busy:
+            return
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Attach image", "", "Images (*.png *.jpg *.jpeg *.webp *.gif);;All files (*)")
+        if not path:
+            return
+        import mimetypes
+        import threading as _t
+
+        from pathlib import Path as _P
+
+        data = _P(path).read_bytes()
+        mime = mimetypes.guess_type(path)[0] or "image/png"
+        self._busy = True
+        self.chat_panel.add_user(f"📎 Attached image: {_P(path).name}")
+        self.chat_panel.start_assistant()
+
+        def worker():
+            try:
+                reply = self.assistant.provider.analyze_image(
+                    data, mime, "Describe this image concisely for Sir, as JARVIS.")
+            except Exception as exc:
+                reply = f"Sir, I could not analyze that image: {exc}"
+            self.assistant.conversation.add("user", f"[attached image: {_P(path).name}]")
+            self.assistant.conversation.add("assistant", reply)
+            if self.assistant.daily is not None:
+                self.assistant.daily.log_turn(f"[image {_P(path).name}]", reply)
+            self.signals.done.emit(reply)
+
+        _t.Thread(target=worker, daemon=True).start()
 
     def _build_history_page(self) -> QWidget:
         page = QWidget()
@@ -271,20 +430,64 @@ class MainWindow(QWidget):
     def _build_right_panel(self) -> QWidget:
         panel = QWidget()
         panel.setObjectName("rightPanel")
-        panel.setFixedWidth(248)
+        panel.setFixedWidth(264)
         layout = QVBoxLayout(panel)
-        layout.setContentsMargins(14, 10, 14, 10)
-        layout.addWidget(QLabel("SYSTEM STATUS", objectName="panelTitle"))
-        self.dashboard = DashboardPanel()
-        layout.addWidget(self.dashboard)
+        layout.setContentsMargins(14, 12, 14, 12)
+        layout.setSpacing(8)
+
+        status_head = QHBoxLayout()
+        status_head.addWidget(QLabel("SYSTEM STATUS", objectName="panelTitle"))
+        status_head.addStretch()
+        sliders_btn = QPushButton("⚙")
+        sliders_btn.setObjectName("iconBtn")
+        sliders_btn.setToolTip("Settings — providers & API keys")
+        sliders_btn.clicked.connect(lambda: self._show_page(4))
+        status_head.addWidget(sliders_btn)
+        layout.addLayout(status_head)
+
+        self.status_cards = StatusCardsPanel()
+        layout.addWidget(self.status_cards)
+
+        # Session log card (latest JARVIS reply)
+        log_body = QWidget()
+        log_layout = QVBoxLayout(log_body)
+        log_layout.setContentsMargins(0, 0, 0, 0)
+        log_layout.setSpacing(3)
+        log_head = QLabel(">  SESSION LOG")
+        log_head.setObjectName("panelTitle")
+        log_head.setStyleSheet("border:none;background:transparent;")
+        self.session_time_label = QLabel("--:--:--")
+        self.session_time_label.setObjectName("sessionLogTime")
+        self.session_log_label = QLabel("All systems are nominal. How may I assist?")
+        self.session_log_label.setObjectName("sessionLogText")
+        self.session_log_label.setWordWrap(True)
+        log_layout.addWidget(log_head)
+        log_layout.addWidget(self.session_time_label)
+        log_layout.addWidget(self.session_log_label)
+        layout.addWidget(self._card_container(log_body))
+
+        # Voice output row
+        voice_body = QWidget()
+        voice_layout = QHBoxLayout(voice_body)
+        voice_layout.setContentsMargins(0, 0, 0, 0)
+        voice_name = QLabel("🔊 VOICE OUTPUT")
+        voice_name.setObjectName("statusName")
+        self.voice_play_btn = QPushButton("▶")
+        self.voice_play_btn.setObjectName("iconBtn")
+        self.voice_play_btn.setToolTip("Play last reply aloud / stop")
+        self.voice_play_btn.clicked.connect(self._toggle_voice_output)
+        voice_layout.addWidget(voice_name)
+        voice_layout.addStretch()
+        voice_layout.addWidget(self.voice_play_btn)
+        layout.addWidget(self._card_container(voice_body))
+
         layout.addWidget(QLabel("QUICK ACTIONS", objectName="panelTitle"))
         self.camera_pill = QLabel("○ CAMERA STANDBY")
         self.camera_pill.setObjectName("pill")
         layout.addWidget(self.camera_pill)
         for label, fn in (
-            ("Open Safari", lambda: self._send_text("Open Safari")),
-            ("Check battery", lambda: self._send_text("Check battery")),
             ("What do you see?", lambda: self._send_text("What do you see?")),
+            ("Look at my screen", lambda: self._send_text("Look at my screen and tell me what I am doing.")),
         ):
             btn = QPushButton(label)
             btn.clicked.connect(fn)
@@ -292,11 +495,21 @@ class MainWindow(QWidget):
         self.wake_btn = QPushButton("Wake word: OFF")
         self.wake_btn.clicked.connect(self._toggle_wake_word)
         layout.addWidget(self.wake_btn)
-        quick_btn = QPushButton("⌗ Quick command (top-right)")
+        quick_btn = QPushButton("Quick command (top-right)")
         quick_btn.clicked.connect(lambda: self.quick_bar.show_top_right())
         layout.addWidget(quick_btn)
         layout.addStretch()
         return panel
+
+    def _toggle_voice_output(self) -> None:
+        if self.assistant.tts.is_speaking():
+            self._stop_speaking()
+            self.voice_play_btn.setText("▶")
+            return
+        text = getattr(self, "session_log_label", None)
+        phrase = text.text() if text is not None else "All systems nominal, Sir."
+        if self.assistant.tts.speak(phrase):
+            self.voice_play_btn.setText("⏹")
 
     # ------------------------------------------------------------------ timers
     def _wire_timers(self) -> None:
@@ -313,11 +526,25 @@ class MainWindow(QWidget):
         self._reminder_timer.start(5000)
 
     def _tick_clock(self) -> None:
-        self.clock_label.setText(datetime.now().strftime("%a %d %b · %H:%M:%S"))
+        now = datetime.now()
+        self.clock_label.setText(now.strftime("%a %d %b %Y").upper())
+        if hasattr(self, "footer_time"):
+            self.footer_time.setText(now.strftime("%H:%M:%S"))
 
     def _tick_dashboard(self) -> None:
         try:
-            self.dashboard.update_snapshot(system_snapshot())
+            snap = system_snapshot()
+            self.dashboard.update_snapshot(snap)
+            if hasattr(self, "status_cards"):
+                state = self.assistant.bus.state
+                if state is AssistantState.ERROR:
+                    core = ("ERROR", "bad")
+                elif state is AssistantState.OFFLINE:
+                    core = ("OFFLINE", "warn")
+                else:
+                    core = ("ONLINE", "ok")
+                neural = ("DEMO", "warn") if self.assistant.provider.is_demo else ("READY", "ok")
+                self.status_cards.update_status(core, neural, snap["network_ok"])
         except Exception:
             pass
 
@@ -398,6 +625,11 @@ class MainWindow(QWidget):
         self.tray.show()
 
     def _on_done(self, _reply: str) -> None:
+        if hasattr(self, "session_log_label"):
+            self.session_time_label.setText(datetime.now().strftime("%H:%M:%S"))
+            self.session_log_label.setText((_reply or "")[:190])
+        if hasattr(self, "voice_play_btn") and not self.assistant.tts.is_speaking():
+            self.voice_play_btn.setText("▶")
         if hasattr(self, "quick_bar"):
             self.quick_bar.show_reply(_reply)
             self.quick_bar.set_state_text("● JARVIS READY")
@@ -438,7 +670,7 @@ class MainWindow(QWidget):
             self._recorder = None
             return
         self._recording = True
-        self.mic_button.setText("■ STOP")
+        self.mic_button.setText("■")
         self.mic_button.setProperty("recording", True)
         self.mic_button.style().unpolish(self.mic_button)
         self.mic_button.style().polish(self.mic_button)
@@ -455,7 +687,7 @@ class MainWindow(QWidget):
         self._recording = False
         wav = self._recorder.stop()
         self._recorder = None
-        self.mic_button.setText("🎙 MIC")
+        self.mic_button.setText("🎙")
         self.mic_button.setProperty("recording", False)
         self.mic_button.style().unpolish(self.mic_button)
         self.mic_button.style().polish(self.mic_button)
@@ -661,5 +893,13 @@ def launch(app: JarvisApp) -> int:
     qt_app = QApplication.instance() or QApplication([])
     qt_app.setStyleSheet(load_stylesheet())
     window = MainWindow(app)
+    # Center on the primary screen so the input bar never lands under the Dock.
+    screen = qt_app.primaryScreen()
+    if screen is not None:
+        geo = screen.availableGeometry()
+        window.resize(min(window.width(), geo.width() - 24), min(window.height(), geo.height() - 24))
+        window.move(geo.center() - window.rect().center())
     window.show()
+    window.raise_()
+    window.activateWindow()
     return qt_app.exec()

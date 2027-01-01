@@ -97,6 +97,12 @@ class UiSmokeTest(unittest.TestCase):
             self.assertIsNotNone(window.reactor)
             self.assertIsNotNone(window.input_edit)
             self.assertIsNotNone(window.dashboard)
+            self.assertEqual(window.headline_label.text(), "How can I help you today?")
+            self.assertEqual([c.text() for c in window.chips], ["Analyze my day", "Run diagnostics", "Open workspace"])
+            self.assertIsNotNone(window.status_cards)
+            self.assertIsNotNone(window.session_log_label)
+            self.assertTrue(window.session_log_label.text())
+            self.assertIsNotNone(window.footer_time)
             window.input_edit.setText("hello JARVIS")
             window._send_from_input()
             # Worker thread runs the turn; pump the event loop briefly.
